@@ -1,3 +1,4 @@
+import { PageScroller } from '@/shared/ui/PageScroller';
 import { Activity, BarChart2, BookOpen, Trophy, UserCheck, Users } from 'lucide-react';
 import { useAuth } from '@/features/auth';
 import { useAdminStats } from '../model/useAdminStats';
@@ -11,7 +12,7 @@ export function AdminPage() {
 
   if (!isAdmin) {
     return (
-      <div className="min-h-screen bg-app flex items-center justify-center flex-col gap-3">
+      <div className="h-full bg-app flex items-center justify-center flex-col gap-3">
         <p className="text-muted text-lg">403 — Доступ запрещён</p>
         <a href="/" className="text-fg underline text-sm">
           На главную
@@ -21,7 +22,7 @@ export function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-app text-fg pb-tabbar pt-statusbar overflow-x-hidden">
+    <PageScroller className="bg-app text-fg pb-tabbar pt-statusbar">
       <header className="px-5 py-6 sticky top-0 bg-app z-30">
         <h1 className="page-title">Панель</h1>
       </header>
@@ -86,6 +87,6 @@ export function AdminPage() {
           </>
         )}
       </main>
-    </div>
+    </PageScroller>
   );
 }

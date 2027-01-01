@@ -17,7 +17,7 @@ export function ReaderPagedView({ pageParagraphs, pageIndex, totalPages, onPrev,
   const fontSize = useReaderSettings((s) => s.fontSize);
   return (
     <div className="h-full flex flex-col relative">
-      <div className="flex-1 overflow-y-auto px-5 sm:px-8 py-4 touch-pan-y" style={{ backgroundColor: 'var(--reader-bg)' }}>
+      <div className="flex-1 overflow-y-auto overscroll-contain px-5 sm:px-8 py-4 touch-pan-y" style={{ backgroundColor: 'var(--reader-bg)' }}>
         {/* Font size on the column so 68ch tracks the reading size (60–75 characters per line). */}
         <div className="max-w-[68ch] mx-auto" style={{ fontSize: `${fontSize}px` }}>
           {pageParagraphs.map((para, idx) => {

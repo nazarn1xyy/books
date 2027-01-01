@@ -110,7 +110,7 @@ export function ReaderScrollView({ paragraphs, virtuosoRef, initialIndex, initia
     <Virtuoso
       ref={virtuosoRef}
       scrollerRef={setScroller}
-      style={{ height: '100%' }}
+      style={{ height: '100%', overscrollBehaviorY: 'contain' }}
       data={paragraphs}
       initialTopMostItemIndex={initialIndex}
       rangeChanged={onRangeChanged}

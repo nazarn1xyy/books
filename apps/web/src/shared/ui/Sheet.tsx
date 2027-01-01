@@ -83,7 +83,7 @@ export function Sheet({
   const sheet = (
     <div className="fixed inset-0 z-[60]" role="presentation">
       <div
-        className={`absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-200 motion-reduce:transition-none ${visible ? 'opacity-100' : 'opacity-0'}`}
+        className={`absolute inset-0 touch-none bg-black/60 backdrop-blur-sm transition-opacity duration-200 motion-reduce:transition-none ${visible ? 'opacity-100' : 'opacity-0'}`}
         onClick={onClose}
         aria-hidden="true"
       />
@@ -98,7 +98,7 @@ export function Sheet({
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
         style={dragY !== 0 ? { transform: `translateY(${dragY}px)`, transition: 'none' } : undefined}
-        className={`absolute ${position} max-h-[85dvh] overflow-y-auto shadow-[0_24px_64px_rgb(0_0_0/0.6)] outline-none
+        className={`absolute ${position} max-h-[85dvh] overflow-y-auto overscroll-contain shadow-[0_24px_64px_rgb(0_0_0/0.6)] outline-none
           ${surfaceClassName}
           transition-[transform,opacity] ${visible ? "duration-[420ms]" : "duration-[260ms]"} ease-[var(--ease-drawer)] motion-reduce:transition-none
           ${className}`}

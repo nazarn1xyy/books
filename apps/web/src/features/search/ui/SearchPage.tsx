@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search as SearchIcon, X, Loader2 } from 'lucide-react';
 import type { Book } from '@/entities/book/model/types';
 import { BookCard } from '@/entities/book/ui/BookCard';
 import { useHotkey } from '@/shared/lib/hooks/useHotkey';
 import { EmptyState } from '@/shared/ui/EmptyState';
+import { PageScroller } from '@/shared/ui/PageScroller';
 import { BookGrid } from '@/shared/ui/BookGrid';
 import { useDebouncedValue } from '@/shared/lib/hooks/useDebouncedValue';
 import { useKeyboardHeight } from '@/shared/lib/hooks/useKeyboardHeight';
@@ -17,9 +18,14 @@ const SEARCH_DEBOUNCE_MS = 150;
 const NO_BOOKS: Book[] = [];
 
 export function SearchPage() {
-    const [searchParams] = useSearchParams();
+    const [searchParams, setSearchParams] = useSearchParams();
     const [query, setQuery] = useState(() => searchParams.get('q') || '');
     const debouncedQuery = useDebouncedValue(query, SEARCH_DEBOUNCE_MS).trim();
+    // The address keeps the query: "back" from a book returns to the same results.
+    useEffect(() => {
+        if ((searchParams.get('q') ?? '') === debouncedQuery) return;
+        setSearchParams(debouncedQuery ? { q: debouncedQuery } : {}, { replace: true });
+    }, [debouncedQuery, searchParams, setSearchParams]);
     const search = useCatalogSearch(debouncedQuery);
     const { isKeyboardOpen, keyboardHeight } = useKeyboardHeight();
     const { t } = useLanguage();
@@ -35,9 +41,9 @@ export function SearchPage() {
     usePreloadBooks(loading ? NO_BOOKS : results);
 
     return (
-        <div className="min-h-[100dvh] h-[100dvh] flex flex-col bg-app pt-statusbar overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col bg-app pt-statusbar">
             {/* Fixed Search Header */}
-            <header className="flex-shrink-0 bg-app border-b border-line px-5 pt-2 pb-4 lg:px-8 z-30">
+            <header className="page-header flex-shrink-0 bg-app border-b border-line px-5 pt-2 pb-4 lg:px-8 z-30">
                 <div className="desktop-container">
                     <h1 className="page-title mb-3">{t('search.title')}</h1>
                     <div className="relative lg:max-w-xl">
@@ -73,12 +79,10 @@ export function SearchPage() {
             </header>
 
             {/* Scrollable Results Area */}
-            <div
-                className="flex-1 px-5 pt-4 overflow-y-auto overflow-x-hidden touch-pan-y"
-                style={{
-                    paddingBottom: isKeyboardOpen ? Math.max(keyboardHeight, 80) : 96,
-                    WebkitOverflowScrolling: 'touch'
-                }}
+            <PageScroller
+                className="px-5 pt-4 pb-tabbar"
+                style={isKeyboardOpen ? { paddingBottom: keyboardHeight + 16 } : undefined}
+                resetKey={debouncedQuery}
             >
                 {loading ? (
                     <div className="flex flex-col items-center justify-center py-16">
@@ -106,7 +110,7 @@ export function SearchPage() {
                 ) : (
                     <EmptyState icon={SearchIcon} text={t('search.enterQuery')} />
                 )}
-            </div>
+            </PageScroller>
         </div>
     );
 }

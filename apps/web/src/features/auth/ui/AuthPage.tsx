@@ -1,3 +1,4 @@
+import { PageScroller } from '@/shared/ui/PageScroller';
 import { useState, type FormEvent } from 'react';
 import { Eye, EyeOff, Loader2, Lock, User } from 'lucide-react';
 import { NICKNAME_PATTERN } from '@libify/shared/constants';
@@ -60,7 +61,8 @@ export function AuthPage() {
   };
 
   return (
-    <div className="min-h-[100dvh] w-full bg-app flex flex-col items-center justify-center p-4 sm:p-6 relative select-none overflow-y-auto">
+    <PageScroller className="w-full bg-app select-none">
+    <div className="min-h-full flex flex-col items-center justify-center p-4 sm:p-6 relative">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_50%_40%,rgba(120,119,198,0.08),rgba(0,0,0,0))] pointer-events-none" />
 
       <div className="w-full max-w-[400px] z-10 my-auto py-8">
@@ -168,5 +170,6 @@ export function AuthPage() {
         </div>
       </div>
     </div>
+    </PageScroller>
   );
 }

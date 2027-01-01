@@ -22,7 +22,7 @@ export function BookCardSkeleton() {
 
 export function BookListSkeleton({ count = 4 }: { count?: number }) {
     return (
-        <div className="flex gap-4 overflow-x-auto scrollbar-hide">
+        <div className="flex gap-4 scroll-row">
             {Array.from({ length: count }).map((_, i) => (
                 <BookCardSkeleton key={i} />
             ))}

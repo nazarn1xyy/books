@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { removeFromMyBooks } from '@/shared/storage/storage';
 import { deleteBookmark, deleteQuote, removeFavorite } from '@/shared/storage/collections';
+import { PageScroller } from '@/shared/ui/PageScroller';
 import { useLanguage } from '@/shared/i18n/LanguageContext';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { useConfirm } from '@/shared/ui/useConfirm';
@@ -54,7 +55,7 @@ export function MyBooksPage() {
   };
 
   return (
-    <div className="min-h-[100dvh] h-[100dvh] flex flex-col bg-app pt-statusbar overflow-hidden relative">
+    <div className="flex min-h-0 flex-1 flex-col bg-app pt-statusbar">
       <MyBooksHeader
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -70,7 +71,8 @@ export function MyBooksPage() {
         onAdd={upload.openPicker}
       />
 
-      <div className="flex-1 px-5 pt-4 pb-tabbar overflow-y-auto overflow-x-hidden touch-pan-y desktop-container" style={{ WebkitOverflowScrolling: 'touch' }}>
+      <PageScroller className="pb-tabbar" resetKey={activeTab}>
+      <div className="px-5 pt-4 desktop-container">
         {exporter.isExporting && <ExportProgress progress={exporter.progress} />}
 
         <div id={`panel-${activeTab}`} role="tabpanel">
@@ -96,6 +98,7 @@ export function MyBooksPage() {
           )}
         </div>
       </div>
+      </PageScroller>
 
       <ConfirmDialog {...dialogProps} />
 

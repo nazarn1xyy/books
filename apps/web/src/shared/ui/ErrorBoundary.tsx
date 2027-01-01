@@ -59,7 +59,7 @@ export class ErrorBoundary extends Component<Props, State> {
     public override render() {
         if (this.state.hasError) {
             return (
-                <div className="min-h-screen bg-app flex items-center justify-center flex-col p-4 text-center">
+                <div className="h-full bg-app flex items-center justify-center flex-col p-4 text-center">
                     <h2 className="text-xl font-bold text-fg mb-2">Что-то пошло не так</h2>
                     <p className="text-muted mb-6">Попробуйте обновить или вернуться назад.</p>
                     <div className="flex gap-3">

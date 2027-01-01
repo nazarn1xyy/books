@@ -65,7 +65,7 @@ export function MyBooksHeader({ activeTab, onTabChange, counts, entryCount, sort
 
   return (
     <>
-      <div className="flex-shrink-0 bg-app border-b border-line pt-2 z-30">
+      <div className="page-header flex-shrink-0 bg-app border-b border-line pt-2 z-30">
         <div className="px-5 desktop-container">
           <header className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
@@ -103,7 +103,7 @@ export function MyBooksHeader({ activeTab, onTabChange, counts, entryCount, sort
           </header>
 
           <div className="mt-3 flex min-h-[52px] items-center gap-3 pb-2">
-            <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto scrollbar-hide -mx-5 px-5" role="tablist" aria-label={t('myBooks.title')}>
+            <div className="flex min-w-0 flex-1 gap-1 scroll-row -mx-5 px-5" role="tablist" aria-label={t('myBooks.title')}>
               {TABS.map(({ key, icon: Icon, label }) => {
                 const active = activeTab === key;
                 return (

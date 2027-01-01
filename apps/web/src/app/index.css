@@ -85,12 +85,35 @@ body {
   color: var(--c-fg);
 }
 
-html {
-  min-height: 100%;
+/* The app shell is pinned to the screen and only PageScroller scrolls inside it. If the document
+   could scroll as well, a finger would sometimes drag the whole app instead of the list. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
-body {
-  min-height: 100%;
+#root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Dragging a pinned header must not move anything; its tabs still scroll sideways. */
+.page-header {
+  touch-action: pan-x pinch-zoom;
+}
+
+/* Sideways strip: `auto` on one axis alone would let it also wobble up and down. */
+.scroll-row {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.scroll-row::-webkit-scrollbar {
+  display: none;
 }
 
 /* Explicit smooth scroll class (not global on html to prevent Virtuoso and inertia scroll conflicts) */
@@ -100,12 +123,10 @@ body {
 
 /* Scroll snap utilities for native-feeling carousels */
 .scroll-snap-x {
-  scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
+  /* proximity: a flick glides freely and settles on a card only when it stops near one */
+  scroll-snap-type: x proximity;
   scroll-padding-left: 1.25rem;
   scroll-padding-right: 1.25rem;
-  transform: translateZ(0);
-  will-change: scroll-position;
 }
 
 @media (min-width: 640px) {
@@ -172,12 +193,6 @@ body {
 }
 
 
-
-/* Smooth touch scrolling */
-.overflow-x-auto,
-.overflow-y-auto {
-  -webkit-overflow-scrolling: touch;
-}
 
 /* Touch action utilities for gesture control */
 .touch-pan-y {
@@ -486,10 +501,8 @@ input[type='range'].reader-range::-moz-range-thumb {
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
 }
 
-/* Native feel: no page-level rubber band or pull-to-refresh behind the app shell, no text
-   selection or callout on long-pressed controls, no font inflation on rotate. */
+/* Native feel: no text selection or callout on long-pressed controls, no font inflation on rotate. */
 html {
-  overscroll-behavior-y: none;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }

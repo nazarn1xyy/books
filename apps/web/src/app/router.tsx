@@ -1,6 +1,5 @@
 import { Route, Routes } from 'react-router-dom';
 import { AuthPage, GuestRoute, ProtectedRoute } from '@/features/auth';
-import { useScrollRestoration } from '@/shared/lib/hooks/useScrollRestoration';
 import { lazyWithReload } from '@/shared/lib/lazyWithReload';
 import { AppLayout, BareLayout } from './layouts/AppLayout';
 import { PageFallback } from './layouts/PageFallback';
@@ -12,9 +11,8 @@ const ReaderPage = lazyWithReload(() => import('@/features/reader').then((m) => 
 const AdminPage = lazyWithReload(() => import('@/features/admin').then((m) => ({ default: m.AdminPage })));
 
 export function AppRoutes() {
-  useScrollRestoration();
   return (
-    <div className="min-h-screen bg-app overflow-x-hidden">
+    <div className="h-full bg-app">
       <Routes>
         <Route element={<BareLayout />}>
           <Route

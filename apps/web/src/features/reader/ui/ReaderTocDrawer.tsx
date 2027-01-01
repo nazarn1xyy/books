@@ -37,7 +37,7 @@ export function ReaderTocDrawer({
                             </button>
                         </div>
 
-                        <div className="flex-1 overflow-y-auto py-2 custom-scrollbar">
+                        <div className="flex-1 overflow-y-auto overscroll-contain py-2 custom-scrollbar">
                             {chapters.map((ch, i) => {
                                 const isCurrent = currentParagraphIndex >= ch.paragraphIndex &&
                                     currentParagraphIndex < (chapters[i + 1]?.paragraphIndex ?? Infinity);

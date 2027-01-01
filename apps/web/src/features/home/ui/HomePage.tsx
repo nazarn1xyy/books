@@ -5,12 +5,13 @@ import { useContinueReading } from '@/features/library';
 import { useRecommendations } from '@/features/search';
 import { useLanguage } from '@/shared/i18n/LanguageContext';
 import { useHotkey } from '@/shared/lib/hooks/useHotkey';
+import { PageScroller } from '@/shared/ui/PageScroller';
 import { BookGrid } from '@/shared/ui/BookGrid';
 import { BookListSkeleton } from '@/shared/ui/Skeleton';
 import { ContinueHero } from './ContinueHero';
 import { InstallBanner } from './InstallBanner';
 
-const ROW = "flex gap-4 overflow-x-auto scrollbar-hide scroll-snap-x -mx-5 px-5 pt-1 pb-3 after:content-[''] after:w-4 after:flex-shrink-0";
+const ROW = "flex gap-4 scroll-row scroll-snap-x -mx-5 px-5 pt-1 pb-3 after:content-[''] after:w-4 after:flex-shrink-0";
 const SECTION_TITLE = 'section-title mb-4';
 const RECOMMENDED = 12;
 /** Only the first covers on screen compete for bandwidth with high priority. */
@@ -33,13 +34,14 @@ export function HomePage() {
   const recommended = (withCovers.length >= 4 ? withCovers : books).slice(0, RECOMMENDED);
 
   return (
-    <div className="min-h-screen bg-app pb-tabbar pt-statusbar">
-      <div className="sticky top-0 z-30 bg-app/85 backdrop-blur-xl pt-3 pb-3 px-5">
-        <div className="desktop-container">
+    <>
+      <header className="page-header flex-shrink-0 bg-app pt-statusbar px-5">
+        <div className="desktop-container pt-3 pb-3">
           <h1 className="page-title">{t('home.title')}</h1>
         </div>
-      </div>
+      </header>
 
+      <PageScroller className="pb-tabbar">
       <div className="px-5 desktop-container space-y-10">
         <InstallBanner />
 
@@ -92,6 +94,7 @@ export function HomePage() {
           )}
         </section>
       </div>
-    </div>
+      </PageScroller>
+    </>
   );
 }
