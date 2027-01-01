@@ -19,8 +19,8 @@ COPY --from=build /repo/node_modules/@img ./node_modules/@img
 COPY --from=build /repo/node_modules/sharp ./node_modules/sharp
 COPY --from=build /repo/node_modules/detect-libc ./node_modules/detect-libc
 COPY --from=build /repo/apps/api/dist ./dist
-# Fail the build, not the server, when a native module is missing.
-RUN node -e "require('sharp'); require('@node-rs/argon2')"
+# Fail the build, not the server, when a native module is missing or a bundle does not parse.
+RUN node -e "require('sharp'); require('@node-rs/argon2')" && for f in dist/*.js; do node --check "$f" || exit 1; done
 COPY --from=build /repo/apps/api/drizzle ./drizzle
 # A volume mounted here inherits this owner, so the unprivileged user can write to it.
 RUN mkdir -p /data/books && chown node:node /data/books

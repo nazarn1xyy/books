@@ -7,8 +7,8 @@ const common = {
   format: 'esm',
   sourcemap: true,
   external: ['@node-rs/argon2', 'sharp', 'pino-pretty'],
-  // ESM bundles of CJS deps need require():
-  banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
+  // ESM bundles of CJS deps need require(). Aliased: bundled packages may import createRequire themselves.
+  banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" },
 };
 
 await build({

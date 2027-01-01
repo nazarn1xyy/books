@@ -37,6 +37,7 @@ rsync -az --delete -e "ssh -i $SSH_KEY" apps/web/dist/ "$SERVER:$REMOTE_DIR/web/
 rsync -az -e "ssh -i $SSH_KEY" deploy/docker-compose.yml deploy/Caddyfile deploy/backup.sh deploy/import-catalog.sh "$SERVER:$REMOTE_DIR/"
 
 echo "==> migrate + restart"
+PREVIOUS_TAG="$(ssh_ "sed -n 's/^API_TAG=//p' $REMOTE_DIR/.env")"
 ssh_ "set -euo pipefail; cd $REMOTE_DIR && test -f .env || { echo 'missing $REMOTE_DIR/.env'; exit 1; }
   sed -i '/^API_TAG=/d' .env && echo API_TAG=$TAG >> .env
   sudo docker compose up -d --wait db
@@ -46,11 +47,23 @@ ssh_ "set -euo pipefail; cd $REMOTE_DIR && test -f .env || { echo 'missing $REMO
   sudo docker image prune -f >/dev/null"
 
 echo "==> smoke test"
-for i in $(seq 1 30); do
-  if curl -fsS "$SITE/api/health" >/dev/null 2>&1; then break; fi
-  sleep 2
-done
-curl -fsS "$SITE/api/health"; echo
+healthy() {
+  for _ in $(seq 1 30); do
+    if curl -fsS "$SITE/api/health" 2>/dev/null; then echo; return 0; fi
+    sleep 2
+  done
+  return 1
+}
+if ! healthy; then
+  echo "==> libify-api:$TAG does not answer, its log:"
+  ssh_ "sudo docker logs --tail 20 libify-api-1" || true
+  if [[ -n "$PREVIOUS_TAG" && "$PREVIOUS_TAG" != "$TAG" ]]; then
+    echo "==> rolling back to $PREVIOUS_TAG"
+    ssh_ "cd $REMOTE_DIR && sed -i 's/^API_TAG=.*/API_TAG=$PREVIOUS_TAG/' .env && sudo docker compose up -d api"
+    healthy || echo "==> still down after the rollback"
+  fi
+  exit 1
+fi
 curl -fsS -o /dev/null -w "web: %{http_code}\n" "$SITE/"
 ssh_ "sudo docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}'"
 echo "==> deployed $TAG"

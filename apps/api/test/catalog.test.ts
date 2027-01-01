@@ -160,7 +160,7 @@ describe('catalog routes', () => {
   });
 
   it('remembers that a book has no cover', async () => {
-    handler = () => new Response('', { status: 404 });
+    handler = (url) => new Response('<html>', { status: url.host === 'flibusta.site' ? 403 : 404 });
     const src = encodeURIComponent('https://flibusta.is/i/42/142/cover.jpg');
     expect((await ctx.client().get(`/api/catalog/image?src=${src}`)).status).toBe(404);
     calls.length = 0;

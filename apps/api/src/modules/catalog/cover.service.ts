@@ -10,6 +10,8 @@ import { makeThumbnail } from './thumbnail';
 const IMAGE_PATH = /\.(jpe?g|png|gif|webp)$/i;
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const MISSING_TTL_MS = 6 * 60 * 60_000;
+/** The catalog has no cover and the mirror could not be asked: look again soon. */
+const UNSURE_TTL_MS = 10 * 60_000;
 
 export interface CoverImage {
   body: ReadableStream<Uint8Array> | Uint8Array<ArrayBuffer>;
@@ -77,6 +79,7 @@ export class CoverService {
     const onCatalog = url.host === this.baseUrl.host && url.pathname.startsWith('/i/');
     const candidates = [url, ...(onCatalog ? this.mirrors.map((m) => new URL(url.pathname, m)) : [])];
     let failure: unknown = null;
+    let missingOnCatalog = false;
     for (const candidate of candidates) {
       let res: Response;
       try {
@@ -88,6 +91,7 @@ export class CoverService {
       }
       if (res.status === 404) {
         await res.body?.cancel();
+        if (candidate === url) missingOnCatalog = true;
         continue;
       }
       const isImage = res.headers.get('content-type')?.startsWith('image/');
@@ -95,8 +99,8 @@ export class CoverService {
       await res.body?.cancel();
       failure = new UpstreamError('Catalog returned a non-image response');
     }
-    if (failure) throw failure;
-    this.missing.set(key, true);
+    if (failure && !missingOnCatalog) throw failure;
+    this.missing.set(key, true, { ttl: failure ? UNSURE_TTL_MS : MISSING_TTL_MS });
     throw new NotFoundError('No such cover');
   }
 }
