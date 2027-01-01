@@ -88,7 +88,16 @@ async function topLine(page: Page) {
   });
 }
 
-test('reopening a book lands on the same line, not just the same paragraph', async ({ page }) => {
+/** Keeps the main thread busy like a slow phone: the list then settles long after it first appears. */
+const slowPhone = () => {
+  setInterval(() => {
+    const until = performance.now() + Math.random() * 40;
+    while (performance.now() < until);
+  }, 12);
+};
+
+for (const phone of ['normal', 'slow'] as const)
+test(`reopening a book lands on the same line, not just the same paragraph (${phone} phone)`, async ({ page }) => {
   await register(page, uniqueNickname());
   await page.goto('/my-books');
   await page.locator('input[type=file]').setInputFiles({ name: 'long.fb2', mimeType: 'application/xml', buffer: longBook() });
@@ -110,9 +119,10 @@ test('reopening a book lands on the same line, not just the same paragraph', asy
   expect(before!.px).toBeGreaterThan(20);
   await page.waitForTimeout(1500); // past the save debounce
 
+  if (phone === 'slow') await page.addInitScript(slowPhone);
   await page.reload();
   await expect(page.getByText(new RegExp(`^Paragraph ${before!.index}\\.`))).toBeVisible();
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(phone === 'slow' ? 1000 : 500);
   const after = await topLine(page);
   expect(after!.index).toBe(before!.index);
   expect(Math.abs(after!.px - before!.px)).toBeLessThan(12);

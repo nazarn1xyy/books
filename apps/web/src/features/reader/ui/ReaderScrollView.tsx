@@ -15,6 +15,12 @@ interface ReaderScrollViewProps {
   onLinePosition(index: number, offset: number): void;
 }
 
+/** The restored line must stay in place this long (frames and ms) before the position is trusted. */
+const HOLD_FRAMES = 20;
+const HOLD_MIN_MS = 400;
+const HOLD_MAX_MS = 3_000;
+const USER_INPUT = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
+
 const ScrollFooter = () => <div className="h-48" />;
 
 /** The rendered paragraph crossing the scroller's top edge, and the fraction of it above that edge. */
@@ -53,24 +59,40 @@ export function ReaderScrollView({ paragraphs, virtuosoRef, initialIndex, initia
 
   // Virtuoso opens at the start of the paragraph; then move into it by the saved fraction, measured
   // on the real rendered height, so the same line is on top even after a font size change.
+  // While the list settles it can scroll back to the paragraph start (on a busy phone well after our
+  // own scroll), so the line is held until it stays put. Nothing is saved meanwhile, and the
+  // reader's first touch ends it.
   useEffect(() => {
     if (!restoring.current) return;
-    let tries = 0;
-    let timer = 0;
-    const apply = () => {
+    const startedAt = performance.now();
+    let heldFrames = 0;
+    let raf = 0;
+    const finish = () => {
+      restoring.current = false;
+      cancelAnimationFrame(raf);
+      for (const type of USER_INPUT) window.removeEventListener(type, finish, true);
+    };
+    const hold = () => {
       const scroller = scrollerRef.current;
       const el = scroller?.querySelector<HTMLElement>(`[data-index="${initialIndex}"]`);
-      if (!scroller || !el) {
-        if (++tries < 20) timer = window.setTimeout(apply, 50);
-        else restoring.current = false;
-        return;
+      if (scroller && el) {
+        const delta = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + initialOffset * el.offsetHeight;
+        const before = scroller.scrollTop;
+        if (Math.abs(delta) > 1) scroller.scrollTop += delta;
+        // At the very end of a book the list cannot scroll that far: that counts as held too.
+        heldFrames = scroller.scrollTop === before ? heldFrames + 1 : 0;
       }
-      const delta = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + initialOffset * el.offsetHeight;
-      scroller.scrollTop += delta;
-      restoring.current = false;
+      const elapsed = performance.now() - startedAt;
+      if ((heldFrames >= HOLD_FRAMES && elapsed >= HOLD_MIN_MS) || elapsed >= HOLD_MAX_MS) finish();
+      else raf = requestAnimationFrame(hold);
     };
-    timer = window.setTimeout(apply, 0);
-    return () => window.clearTimeout(timer);
+    for (const type of USER_INPUT) window.addEventListener(type, finish, { capture: true, passive: true });
+    raf = requestAnimationFrame(hold);
+    return () => {
+      // Not finish(): StrictMode re-runs the effect and must restore again.
+      cancelAnimationFrame(raf);
+      for (const type of USER_INPUT) window.removeEventListener(type, finish, true);
+    };
   }, [initialIndex, initialOffset]);
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);

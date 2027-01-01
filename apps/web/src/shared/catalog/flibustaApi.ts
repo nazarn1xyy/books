@@ -132,16 +132,14 @@ export async function fetchBookContent(bookId: string): Promise<{ text: string; 
             throw new Error('Не удалось извлечь текст из книги. Формат файла может быть повреждён.');
         }
 
-        // 2. Cache the result
-        if (parsedData.text) {
-            await cacheBook(bookId, parsedData.text, parsedData.cover || '', undefined, {
-                title: parsedData.title,
-                author: parsedData.author,
-                series: parsedData.series,
-                seriesNumber: parsedData.seriesNumber,
-                chapters: parsedData.chapters,
-            });
-        }
+        // 2. Cache for the next time. The reader does not wait for the disk.
+        cacheBook(bookId, parsedData.text, parsedData.cover || '', undefined, {
+            title: parsedData.title,
+            author: parsedData.author,
+            series: parsedData.series,
+            seriesNumber: parsedData.seriesNumber,
+            chapters: parsedData.chapters,
+        }).catch((err: unknown) => console.error('Failed to cache book:', err));
 
         return {
             text: parsedData.text,

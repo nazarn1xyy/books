@@ -43,7 +43,8 @@ export function AuthProvider({ children, onSignOut }: AuthProviderProps) {
   const svc = useMemo(() => services(), []);
   // Cached user lets the app open offline; /auth/me confirms or clears it.
   const [user, setUser] = useState<PublicUser | null>(readCachedUser);
-  const [loading, setLoading] = useState(true);
+  // A known user gets the app at once: waiting for the network here delayed every start.
+  const [loading, setLoading] = useState(() => user === null);
   const { t } = useLanguage();
   // Read through a ref so a language switch does not restart sync.
   const tRef = useRef(t);

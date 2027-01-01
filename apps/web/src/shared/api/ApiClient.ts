@@ -52,8 +52,8 @@ export class ApiClient {
     return (await this.request('GET', path, options)).text();
   }
 
-  async getArrayBuffer(path: string, timeoutMs?: number): Promise<ArrayBuffer> {
-    return (await this.request('GET', path, { timeoutMs })).arrayBuffer();
+  async getArrayBuffer(path: string, options: GetOptions = {}): Promise<ArrayBuffer> {
+    return (await this.request('GET', path, options)).arrayBuffer();
   }
 
   private async request(method: 'GET' | 'POST', path: string, options: RequestOptions): Promise<Response> {

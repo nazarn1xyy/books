@@ -1,0 +1,114 @@
+import type { BookFormat } from '@libify/shared';
+import { NotFoundError, UpstreamError } from '../../core/errors';
+import { hedge } from '../../core/hedge';
+import type { Logger } from '../../core/logger';
+import type { BookFile, BookFileCache } from './book-file-cache';
+import type { CatalogClient } from './catalog.client';
+
+/** Disk problems: the book itself is fine, so it is streamed without being cached. */
+const DISK_ERRORS = new Set(['ENOSPC', 'EDQUOT', 'EACCES', 'EPERM', 'EROFS', 'ENOENT', 'ENOTDIR', 'EMFILE']);
+const BODY_TIMEOUT_MS = 90_000;
+const BODY_ATTEMPTS = 2;
+
+export interface BookDownload {
+  body: ReadableStream<Uint8Array> | null;
+  size: number | null;
+}
+
+export interface BookDownloaderOptions {
+  /** Silence from the catalog after which the mirror is asked too. */
+  hedgeAfterMs?: number;
+}
+
+/**
+ * Book files: from disk when someone has opened the book before, otherwise from the catalog.
+ * The catalog often needs 5-60 s to answer for a book it has not served recently (the file itself
+ * then takes well under a second), so a mirror with the same book ids is asked in parallel.
+ */
+export class BookDownloader {
+  private readonly pending = new Map<string, Promise<void>>();
+  private readonly hedgeAfterMs: number;
+
+  constructor(
+    private readonly client: CatalogClient,
+    private readonly cache: BookFileCache,
+    private readonly baseUrl: URL,
+    private readonly mirrors: readonly URL[],
+    private readonly logger: Logger,
+    options: BookDownloaderOptions = {},
+  ) {
+    this.hedgeAfterMs = options.hedgeAfterMs ?? 700;
+  }
+
+  async open(bookId: string, format: BookFormat): Promise<BookDownload> {
+    const key = `${bookId}.${format}`;
+    const cached = await this.cache.open(key);
+    if (cached) return cached;
+
+    await this.store(key, bookId, format);
+    const stored: BookFile | null = await this.cache.open(key);
+    if (stored) return stored;
+    return { body: (await this.request(bookId, format, this.sources(format))).body, size: null };
+  }
+
+  /** One download per book, however many readers wait for it. It goes on if they all leave. */
+  private store(key: string, bookId: string, format: BookFormat): Promise<void> {
+    let job = this.pending.get(key);
+    if (!job) {
+      job = this.download(key, bookId, format).finally(() => this.pending.delete(key));
+      this.pending.set(key, job);
+    }
+    return job;
+  }
+
+  private async download(key: string, bookId: string, format: BookFormat): Promise<void> {
+    const startedAt = performance.now();
+    let sources = this.sources(format);
+    let lastError: unknown;
+    for (let attempt = 0; attempt < BODY_ATTEMPTS; attempt++) {
+      const res = await this.request(bookId, format, sources);
+      if (!res.body) throw new UpstreamError('Catalog returned an empty book');
+      try {
+        const size = await this.cache.save(key, res.body, AbortSignal.timeout(BODY_TIMEOUT_MS));
+        this.logger.info({ bookId, format, from: new URL(res.url || this.baseUrl).host, size, ms: Math.round(performance.now() - startedAt) }, 'book downloaded');
+        return;
+      } catch (err) {
+        if (DISK_ERRORS.has((err as NodeJS.ErrnoException).code ?? '')) {
+          this.logger.error({ err, bookId }, 'book cache is not writable');
+          return;
+        }
+        lastError = err;
+        sources = [...sources].reverse(); // the transfer broke: start with the other source
+      }
+    }
+    throw new UpstreamError(`Book download failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+  }
+
+  private sources(format: BookFormat): URL[] {
+    // The mirror was checked for fb2 only; other formats are converted by each site on its own.
+    return format === 'fb2' ? [this.baseUrl, ...this.mirrors] : [this.baseUrl];
+  }
+
+  private async request(bookId: string, format: BookFormat, sources: readonly URL[]): Promise<Response> {
+    try {
+      return await hedge(
+        sources.map((source) => async (signal: AbortSignal) => this.ensureBook(await this.client.get(new URL(`/b/${bookId}/${format}`, source), signal))),
+        this.hedgeAfterMs,
+        (late) => void late.body?.cancel().catch(() => {}),
+      );
+    } catch (err) {
+      const errors = err instanceof AggregateError ? (err.errors as unknown[]) : [err];
+      // The catalog itself decides whether a book exists; a mirror may just lack it.
+      throw errors[sources.indexOf(this.baseUrl)] ?? errors[0];
+    }
+  }
+
+  private ensureBook(res: Response): Response {
+    const isPage = res.headers.get('content-type')?.toLowerCase().startsWith('text/html') ?? false;
+    if (res.ok && !isPage) return res;
+    res.body?.cancel().catch(() => {});
+    // For a removed or blocked book the catalog answers 200 with a web page.
+    if (res.status === 404 || res.ok) throw new NotFoundError('Not found in catalog');
+    throw new UpstreamError(`Catalog responded ${res.status}`);
+  }
+}

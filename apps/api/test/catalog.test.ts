@@ -59,6 +59,15 @@ describe('CatalogClient', () => {
   });
 });
 
+describe('CatalogClient rate limits', () => {
+  it('tries again after 429', async () => {
+    let n = 0;
+    handler = () => (++n === 1 ? new Response('slow down', { status: 429 }) : new Response('ok'));
+    const res = await new CatalogClient(['flibusta.is'], fakeFetch, 1_000, 1, 1).get(new URL('https://flibusta.is/b/1/fb2'));
+    expect(await res.text()).toBe('ok');
+  });
+});
+
 describe('catalog routes', () => {
   it('proxies OPDS search and caches it', async () => {
     handler = () => new Response('<feed/>', { headers: { 'content-type': 'application/atom+xml' } });
@@ -74,8 +83,26 @@ describe('catalog routes', () => {
     handler = () => new Response('BOOK', { headers: { 'content-type': 'application/zip' } });
     const res = await ctx.client().get('/api/catalog/book/123/fb2');
     expect(res.status).toBe(200);
-    expect(res.headers.get('content-type')).toBe('application/zip');
+    expect(res.headers.get('content-length')).toBe('4');
     expect(await res.text()).toBe('BOOK');
+  });
+
+  it('serves a book opened before without asking the catalog again', async () => {
+    handler = () => new Response('BOOK', { headers: { 'content-type': 'application/zip' } });
+    await (await ctx.client().get('/api/catalog/book/130/fb2')).text();
+    calls.length = 0;
+    handler = () => new Response('down', { status: 503 });
+    const again = await ctx.client().get('/api/catalog/book/130/fb2');
+    expect(again.status).toBe(200);
+    expect(await again.text()).toBe('BOOK');
+    expect(calls).toEqual([]);
+  });
+
+  it('reports a web page instead of a file as a missing book and does not cache it', async () => {
+    handler = () => new Response('<html>', { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    expect((await ctx.client().get('/api/catalog/book/131/fb2')).status).toBe(404);
+    handler = () => new Response('BOOK', { headers: { 'content-type': 'application/zip' } });
+    expect((await ctx.client().get('/api/catalog/book/131/fb2')).status).toBe(200);
   });
 
   it('does not forward Content-Length of an encoded upstream body', async () => {
@@ -87,7 +114,7 @@ describe('catalog routes', () => {
   });
 
   it('marks proxied files as non-sniffable and sandboxed', async () => {
-    handler = () => new Response('BOOK', { headers: { 'content-type': 'text/html' } });
+    handler = () => new Response('BOOK', { headers: { 'content-type': 'application/zip' } });
     const res = await ctx.client().get('/api/catalog/book/125/fb2');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('content-security-policy')).toMatch(/sandbox/);

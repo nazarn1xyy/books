@@ -17,6 +17,9 @@ WORKDIR /app
 COPY --from=build /repo/node_modules/@node-rs ./node_modules/@node-rs
 COPY --from=build /repo/apps/api/dist ./dist
 COPY --from=build /repo/apps/api/drizzle ./drizzle
+# A volume mounted here inherits this owner, so the unprivileged user can write to it.
+RUN mkdir -p /data/books && chown node:node /data/books
+ENV BOOK_CACHE_DIR=/data/books
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \

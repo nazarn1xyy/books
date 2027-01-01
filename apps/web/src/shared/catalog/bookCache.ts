@@ -45,7 +45,8 @@ export async function cacheBook(
     if (!text?.trim() && !pdfData) return; // Don't store empty entries
     try {
         const db = await openDB();
-        return new Promise((resolve, reject) => {
+        // Not awaited: a failed write (e.g. no space) must reach the caller, as an import depends on it.
+        return new Promise<void>((resolve, reject) => {
             const transaction = db.transaction(STORE_NAME, 'readwrite');
             const store = transaction.objectStore(STORE_NAME);
             const request = store.put({
@@ -58,7 +59,10 @@ export async function cacheBook(
             });
 
             request.onerror = () => reject(request.error);
-            request.onsuccess = () => resolve();
+            request.onsuccess = () => {
+                markBookCached(id);
+                resolve();
+            };
         });
     } catch (error) {
         console.error('Failed to cache book:', error);

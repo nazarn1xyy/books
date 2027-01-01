@@ -16,8 +16,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // High auth limit: every test registers a fresh user from the same IP.
-      command: `PORT=${API_PORT} APP_ORIGIN=http://localhost:${WEB_PORT} AUTH_RATE_LIMIT_PER_MIN=1000 npm run dev -w @libify/api`,
+      // High limits: every test registers a fresh user from the same IP.
+      command: `PORT=${API_PORT} APP_ORIGIN=http://localhost:${WEB_PORT} AUTH_RATE_LIMIT_PER_MIN=1000 API_RATE_LIMIT_PER_MIN=10000 npm run dev -w @libify/api`,
       cwd: '../..',
       url: `http://localhost:${API_PORT}/api/health`,
       reuseExistingServer: true,

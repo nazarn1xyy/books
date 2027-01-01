@@ -3,6 +3,8 @@ import type { ApiClient } from './ApiClient';
 
 export const CATALOG_ORIGIN = 'https://flibusta.is';
 const BOOK_DOWNLOAD_TIMEOUT_MS = 120_000;
+/** The API already tries every source; one retry covers a dropped mobile connection. */
+const BOOK_DOWNLOAD_RETRIES = 1;
 /**
  * The API already retries Flibusta (3 attempts x 15 s per hop), so a cold search can take ~50 s.
  * Wait for it once instead of timing out early and re-sending the same slow request.
@@ -29,6 +31,9 @@ export class CatalogApi {
   }
 
   downloadBook(bookId: string, format: BookFormat = 'fb2'): Promise<ArrayBuffer> {
-    return this.client.getArrayBuffer(`/catalog/book/${encodeURIComponent(bookId)}/${format}`, BOOK_DOWNLOAD_TIMEOUT_MS);
+    return this.client.getArrayBuffer(`/catalog/book/${encodeURIComponent(bookId)}/${format}`, {
+      timeoutMs: BOOK_DOWNLOAD_TIMEOUT_MS,
+      retries: BOOK_DOWNLOAD_RETRIES,
+    });
   }
 }

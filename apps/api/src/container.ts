@@ -17,6 +17,8 @@ import { SessionCookie } from './modules/auth/session-cookie';
 import { sessionMiddleware } from './modules/auth/session.middleware';
 import { SessionRepository } from './modules/auth/session.repository';
 import { UserRepository } from './modules/auth/user.repository';
+import { BookDownloader } from './modules/catalog/book-downloader';
+import { BookFileCache } from './modules/catalog/book-file-cache';
 import { CatalogClient } from './modules/catalog/catalog.client';
 import { CatalogController } from './modules/catalog/catalog.controller';
 import { CatalogService } from './modules/catalog/catalog.service';
@@ -71,10 +73,16 @@ export function createContainer(config: Config, deps: ContainerDeps): Container 
   );
 
   const [primaryCatalogHost = 'flibusta.is'] = config.catalogHosts;
-  const catalog = new CatalogService(
-    new CatalogClient(config.catalogHosts, fetchFn),
-    new URL(`https://${primaryCatalogHost}`),
+  const catalogUrl = new URL(`https://${primaryCatalogHost}`);
+  const catalogClient = new CatalogClient([...config.catalogHosts, ...config.catalogMirrorHosts], fetchFn);
+  const books = new BookDownloader(
+    catalogClient,
+    new BookFileCache(config.BOOK_CACHE_DIR, config.BOOK_CACHE_MAX_MB * 1024 * 1024),
+    catalogUrl,
+    config.catalogMirrorHosts.map((host) => new URL(`https://${host}`)),
+    deps.logger,
   );
+  const catalog = new CatalogService(catalogClient, books, catalogUrl);
 
   const controllers: Controller[] = [
     new HealthController(new HealthService(db)),
@@ -91,7 +99,7 @@ export function createContainer(config: Config, deps: ContainerDeps): Container 
   return {
     config,
     logger: deps.logger,
-    apiLimiter: new FixedWindowRateLimiter(120, 60_000, clock),
+    apiLimiter: new FixedWindowRateLimiter(config.API_RATE_LIMIT_PER_MIN, 60_000, clock),
     sessionMiddleware: sessionMiddleware(auth, cookie),
     controllers,
     auth,

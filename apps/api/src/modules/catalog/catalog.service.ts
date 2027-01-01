@@ -1,6 +1,7 @@
 import { LRUCache } from 'lru-cache';
 import type { BookFormat } from '@libify/shared';
 import { NotFoundError, UpstreamError, ValidationError } from '../../core/errors';
+import type { BookDownload, BookDownloader } from './book-downloader';
 import type { CatalogClient } from './catalog.client';
 
 const IMAGE_PATH = /\.(jpe?g|png|gif|webp)$/i;
@@ -15,6 +16,7 @@ export class CatalogService {
 
   constructor(
     private readonly client: CatalogClient,
+    private readonly books: BookDownloader,
     private readonly baseUrl: URL,
   ) {}
 
@@ -31,8 +33,8 @@ export class CatalogService {
     return xml;
   }
 
-  async downloadBook(bookId: string, format: BookFormat): Promise<Response> {
-    return this.ensureOk(await this.client.get(new URL(`/b/${bookId}/${format}`, this.baseUrl)));
+  downloadBook(bookId: string, format: BookFormat): Promise<BookDownload> {
+    return this.books.open(bookId, format);
   }
 
   async image(src: string): Promise<Response> {

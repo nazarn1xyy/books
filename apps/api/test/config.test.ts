@@ -10,6 +10,7 @@ describe('loadConfig', () => {
     expect(c.NODE_ENV).toBe('development');
     expect(c.cookieSecure).toBe(false);
     expect(c.catalogHosts).toEqual(['flibusta.is', 'static.flibusta.is']);
+    expect(c.catalogMirrorHosts).toEqual(['flibusta.site']);
     expect(c.ai).toBeNull();
   });
   it('limits auth attempts to 5 per minute unless overridden', () => {

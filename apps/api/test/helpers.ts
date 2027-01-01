@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { Hono } from 'hono';
 import { pino } from 'pino';
@@ -49,11 +52,13 @@ export async function createTestContext(
 ): Promise<TestContext> {
   const handle = await openTestDatabase();
   const clock = new FakeClock();
+  const bookCacheDir = await mkdtemp(path.join(tmpdir(), 'libify-test-books-'));
   const config: Config = loadConfig({
     NODE_ENV: 'test',
     DATABASE_URL: process.env.TEST_DATABASE_URL!,
     APP_ORIGIN: TEST_ORIGIN,
     LOG_LEVEL: 'silent',
+    BOOK_CACHE_DIR: bookCacheDir,
     ...options.env,
   });
   const container = createContainer(config, {
@@ -63,7 +68,11 @@ export async function createTestContext(
     fetch: options.fetch,
   });
   const app = createApp(container);
-  return { app, container, db: handle.db, clock, client: () => new TestClient(app), close: handle.close };
+  const close = async () => {
+    await handle.close();
+    await rm(bookCacheDir, { recursive: true, force: true });
+  };
+  return { app, container, db: handle.db, clock, client: () => new TestClient(app), close };
 }
 
 /** Node's Response.json() is Promise<unknown>; tests read bodies loosely. */

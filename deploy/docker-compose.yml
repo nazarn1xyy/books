@@ -34,6 +34,9 @@ services:
     env_file:
       - path: ./api.env
         required: false
+    volumes:
+      # Downloaded book files, capped by BOOK_CACHE_MAX_MB. Safe to delete: they are fetched again.
+      - book-cache:/data/books
     depends_on:
       db:
         condition: service_healthy
@@ -69,5 +72,6 @@ services:
 
 volumes:
   pgdata:
+  book-cache:
   caddy-data:
   caddy-config:
