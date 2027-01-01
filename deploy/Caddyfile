@@ -1,4 +1,4 @@
-libify.store {
+{$SITE_HOST:libify.store} {
 	encode zstd gzip
 
 	header {

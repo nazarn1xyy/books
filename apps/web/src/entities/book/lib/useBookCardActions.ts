@@ -77,7 +77,7 @@ export function useBookCardActions({ book, coverSrc, showActions, initialFavorit
         const shareData = {
             title: book.title,
             text: `${book.title} - ${book.author}`,
-            url: `https://libify.store/reader/${book.id}`
+            url: `${window.location.origin}/reader/${book.id}`
         };
 
         try {

@@ -7,9 +7,11 @@ set -euo pipefail
 SERVER="${SERVER:-ubuntu@79.76.50.187}"
 SSH_KEY="${SSH_KEY:-$HOME/.ssh/id_ed25519}"
 REMOTE_DIR=/opt/libify
-SITE=https://libify.store
 TAG="$(git rev-parse --short HEAD)"
 ssh_() { ssh -i "$SSH_KEY" -o BatchMode=yes "$SERVER" "$@"; }
+# The public host name is set on the server (SITE_HOST in .env), libify.store by default.
+SITE_HOST="$(ssh_ "sed -n 's/^SITE_HOST=//p' $REMOTE_DIR/.env 2>/dev/null" || true)"
+SITE="https://${SITE_HOST:-libify.store}"
 
 cd "$(git rev-parse --show-toplevel)"
 
