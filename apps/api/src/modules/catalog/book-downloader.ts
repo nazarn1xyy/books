@@ -1,3 +1,4 @@
+import { gunzipSync } from 'node:zlib';
 import type { BookFormat } from '@libify/shared';
 import { NotFoundError, UpstreamError } from '../../core/errors';
 import type { FileCache } from '../../core/file-cache';
@@ -26,7 +27,7 @@ export interface BookDownloaderOptions {
   /** Silence from the catalog after which the mirror is asked too. */
   hedgeAfterMs?: number;
   /** Receives the cover found inside a downloaded book. */
-  onCover?(bookId: string, image: Uint8Array): void;
+  onCover?(bookId: string, image: Uint8Array): Promise<void>;
 }
 
 /**
@@ -60,6 +61,15 @@ export class BookDownloader {
     const stored = await this.openStored(key);
     if (stored) return stored;
     return { body: (await this.request(bookId, format, this.sources(format))).body, size: null, gzipped: false };
+  }
+
+  /** Passes the book's embedded cover to `onCover`, downloading the book when it is not stored yet. */
+  async collectCover(bookId: string): Promise<void> {
+    const key = `${bookId}.fb2`;
+    if (!(await this.cache.has(key + SLIM_SUFFIX))) return this.store(key, bookId, 'fb2');
+    const document = gunzipSync(await this.cache.read(key + SLIM_SUFFIX));
+    const slim = await this.slimming.run(() => slimFb2(document));
+    if (slim?.cover) await this.options.onCover?.(bookId, slim.cover);
   }
 
   private async openStored(key: string): Promise<BookDownload | null> {
@@ -109,7 +119,7 @@ export class BookDownloader {
       const original = await this.cache.read(key);
       const slim = await slimFb2(original);
       if (!slim) return;
-      if (slim.cover) this.options.onCover?.(bookId, slim.cover);
+      if (slim.cover) await this.options.onCover?.(bookId, slim.cover);
       if (slim.document.length >= original.length) return;
       await this.cache.save(key + SLIM_SUFFIX, slim.document);
       await this.cache.remove(key);

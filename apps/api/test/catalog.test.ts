@@ -1,6 +1,6 @@
 import { gunzipSync } from 'node:zlib';
 import sharp from 'sharp';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { CatalogClient } from '../src/modules/catalog/catalog.client';
 import { createTestContext } from './helpers';
 
@@ -162,33 +162,31 @@ describe('catalog routes', () => {
     expect(calls).toEqual([]);
   });
 
-  it('finds a cover stored under another name on the book page', async () => {
-    const image = await png(100);
-    handler = (url) => {
-      if (url.pathname === '/b/143') return new Response('<p><img src="/i/43/143/img_12" alt="Cover image" title="Cover image"></p>');
-      return url.pathname === '/i/43/143/img_12' ? pngResponse(image) : nothing();
-    };
+  const bookWith = (binary: string) =>
+    new Response(`<?xml version="1.0"?><FictionBook><body><p>Text</p></body>${binary}</FictionBook>`, { headers: { 'content-type': 'application/fb2' } });
+
+  it('takes a cover the catalog keeps under another name from the book itself', async () => {
+    const image = (await png(100)).toString('base64');
+    handler = (url) => (url.pathname === '/b/143/fb2' ? bookWith(`<binary id="img_12" content-type="image/png">${image}</binary>`) : nothing());
     expect((await ctx.client().get(coverOf(143))).status).toBe(200);
   });
 
   it('remembers that a book has no cover', async () => {
-    handler = (url) => (url.pathname.startsWith('/b/') ? new Response('<p>no picture</p>') : nothing());
+    handler = (url) => (url.pathname.startsWith('/b/') ? bookWith('') : nothing());
     expect((await ctx.client().get(coverOf(142))).status).toBe(404);
     calls.length = 0;
     expect((await ctx.client().get(coverOf(142))).status).toBe(404);
     expect(calls).toEqual([]);
   });
 
-  it('takes the cover from a downloaded book', async () => {
+  it('has the cover of an opened book ready', async () => {
     const image = (await png(200)).toString('base64');
-    handler = () =>
-      new Response(`<?xml version="1.0"?><FictionBook><body><p>Text</p></body><binary id="a.png" content-type="image/png">${image}</binary></FictionBook>`, {
-        headers: { 'content-type': 'application/fb2' },
-      });
+    handler = () => bookWith(`<binary id="a.png" content-type="image/png">${image}</binary>`);
     await (await ctx.client().get('/api/catalog/book/144/fb2')).text();
     handler = nothing;
     calls.length = 0;
-    await vi.waitFor(async () => expect((await ctx.client().get(coverOf(144))).status).toBe(200));
+    expect((await ctx.client().get(coverOf(144))).status).toBe(200);
+    expect(calls).toEqual([]);
   });
 
   it('does not count covers and local search against the general limit', async () => {

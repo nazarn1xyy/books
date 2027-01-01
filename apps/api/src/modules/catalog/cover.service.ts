@@ -10,12 +10,11 @@ import { makeThumbnail } from './thumbnail';
 const IMAGE_PATH = /\.(jpe?g|png|gif|webp)$/i;
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const MISSING_TTL_MS = 6 * 60 * 60_000;
-/** The book page could not be read: look again soon. */
+/** The book could not be downloaded: look again soon. */
 const UNSURE_TTL_MS = 10 * 60_000;
 /** The address the web app builds from a book id. */
 const DEFAULT_COVER = /^\/i\/\d+\/(\d+)\/cover\.jpg$/;
-const COVER_TAG = /<img[^>]*\ssrc="(\/i\/[^"]+)"[^>]*\balt="Cover image"/;
-/** Book pages are slow: beyond this the reader gets the placeholder, and the cover next time. */
+/** Beyond this the reader gets the placeholder now, and the cover next time. */
 const LOOKUP_PATIENCE_MS = 2_500;
 const MAX_WAITING_LOOKUPS = 30;
 
@@ -39,6 +38,8 @@ export class CoverService {
     private readonly cache: FileCache,
     private readonly baseUrl: URL,
     private readonly logger: Logger,
+    /** Downloads the book; its embedded cover, if any, then comes in through `remember`. */
+    private readonly collectFromBook: (bookId: string) => Promise<void>,
   ) {}
 
   async get(src: string): Promise<CoverImage> {
@@ -90,33 +91,30 @@ export class CoverService {
     throw new NotFoundError('No such cover');
   }
 
-  /** Covers named otherwise: the real address is on the book's page. */
+  /**
+   * The catalog takes covers from the books and may keep them under any name, so a book without
+   * cover.jpg often has one inside. Its text is then also ready for reading.
+   */
   private async lookUp(bookId: string, key: string): Promise<CoverImage | null> {
     const running = this.lookups.get(key);
     if (running) return running;
     if (this.lookups.size >= MAX_WAITING_LOOKUPS) return null; // a later view will ask again
-    const job = this.readBookPage(bookId, key).finally(() => this.lookups.delete(key));
+    const job = this.takeFromBook(bookId, key).finally(() => this.lookups.delete(key));
     this.lookups.set(key, job);
     return job;
   }
 
-  private async readBookPage(bookId: string, key: string): Promise<CoverImage | null> {
+  private async takeFromBook(bookId: string, key: string): Promise<CoverImage | null> {
     try {
-      const address = await this.lookupSlots.run(async () => {
-        const page = await this.client.get(new URL(`/b/${bookId}`, this.baseUrl));
-        if (page.ok) return COVER_TAG.exec(await page.text())?.[1];
-        await page.body?.cancel();
-        if (page.status !== 404) throw new UpstreamError(`Catalog responded ${page.status}`);
-      });
-      const url = address ? new URL(address, this.baseUrl) : null;
-      const isNew = url !== null && !DEFAULT_COVER.test(url.pathname);
-      const image = isNew ? await this.slots.run(() => this.fetchImage(url, key)) : null;
-      if (!image) this.missing.set(key, true);
-      return image;
-    } catch {
-      this.missing.set(key, true, { ttl: UNSURE_TTL_MS });
+      await this.lookupSlots.run(() => this.collectFromBook(bookId));
+    } catch (err) {
+      this.missing.set(key, true, { ttl: err instanceof NotFoundError ? MISSING_TTL_MS : UNSURE_TTL_MS });
       return null;
     }
+    const stored = await this.cache.open(key);
+    if (stored) return { ...stored, type: 'image/webp' };
+    this.missing.set(key, true);
+    return null;
   }
 
   /** Downloads and stores a thumbnail; null when there is no such image. */
