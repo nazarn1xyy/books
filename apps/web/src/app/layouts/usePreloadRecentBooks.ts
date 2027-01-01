@@ -1,11 +1,10 @@
 import { useEffect } from 'react';
+import { savesData } from '@/shared/lib/savesData';
 import { getMyBookIds, getReadingProgress } from '@/shared/storage/storage';
 
 const RECENT_BOOKS = 3;
 /** Long enough for the page itself (covers, sync) to settle first. */
 const IDLE_MS = 4_000;
-
-const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
 /** Books the reader is most likely to open next: read last, then added last. */
 function recentBookIds(): string[] {

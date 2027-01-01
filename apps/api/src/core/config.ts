@@ -19,6 +19,7 @@ const envSchema = z.object({
   CATALOG_MIRROR_HOSTS: z.string().default('flibusta.site'),
   BOOK_CACHE_DIR: z.string().min(1).default(path.join(tmpdir(), 'libify-books')),
   BOOK_CACHE_MAX_MB: z.coerce.number().int().positive().default(4096),
+  COVER_CACHE_MAX_MB: z.coerce.number().int().positive().default(1024),
   AI_BASE_URL: z.url().optional(),
   AI_API_KEY: z.string().min(1).optional(),
   AI_MODEL: z.string().min(1).optional(),

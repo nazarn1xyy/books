@@ -12,10 +12,15 @@ RUN npm run build -w @libify/api
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
-# argon2 is the only external (native) dependency of the bundle. Copy it from the build stage,
-# which installed the exact lockfile version for this same platform (alpine/musl).
+# argon2 and sharp are native, so they stay outside the bundle. Copy them from the build stage,
+# which installed the exact lockfile versions for this same platform (alpine/musl).
 COPY --from=build /repo/node_modules/@node-rs ./node_modules/@node-rs
+COPY --from=build /repo/node_modules/@img ./node_modules/@img
+COPY --from=build /repo/node_modules/sharp ./node_modules/sharp
+COPY --from=build /repo/node_modules/detect-libc ./node_modules/detect-libc
 COPY --from=build /repo/apps/api/dist ./dist
+# Fail the build, not the server, when a native module is missing.
+RUN node -e "require('sharp'); require('@node-rs/argon2')"
 COPY --from=build /repo/apps/api/drizzle ./drizzle
 # A volume mounted here inherits this owner, so the unprivileged user can write to it.
 RUN mkdir -p /data/books && chown node:node /data/books

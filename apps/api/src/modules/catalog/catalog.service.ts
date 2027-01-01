@@ -1,10 +1,10 @@
 import { LRUCache } from 'lru-cache';
-import type { BookFormat } from '@libify/shared';
-import { NotFoundError, UpstreamError, ValidationError } from '../../core/errors';
+import type { BookFormat, CatalogBook } from '@libify/shared';
+import { NotFoundError, UpstreamError } from '../../core/errors';
 import type { BookDownload, BookDownloader } from './book-downloader';
 import type { CatalogClient } from './catalog.client';
-
-const IMAGE_PATH = /\.(jpe?g|png|gif|webp)$/i;
+import type { CoverImage, CoverService } from './cover.service';
+import type { CatalogIndexRepository } from './index/catalog-index.repository';
 
 export class CatalogService {
   private readonly searchCache = new LRUCache<string, string>({
@@ -16,10 +16,18 @@ export class CatalogService {
 
   constructor(
     private readonly client: CatalogClient,
+    private readonly index: CatalogIndexRepository,
     private readonly books: BookDownloader,
+    private readonly covers: CoverService,
     private readonly baseUrl: URL,
   ) {}
 
+  /** Search in the local copy of the catalog. */
+  searchBooks(query: string): Promise<CatalogBook[]> {
+    return this.index.search(query);
+  }
+
+  /** Live search on Flibusta: slow, but knows books added since the last nightly import. */
   async searchOpds(term: string): Promise<string> {
     const cacheKey = term.trim().toLowerCase();
     const cached = this.searchCache.get(cacheKey);
@@ -37,20 +45,8 @@ export class CatalogService {
     return this.books.open(bookId, format);
   }
 
-  async image(src: string): Promise<Response> {
-    let url: URL;
-    try {
-      url = new URL(src, this.baseUrl);
-    } catch {
-      throw new ValidationError('Invalid image URL');
-    }
-    if (!IMAGE_PATH.test(url.pathname)) throw new ValidationError('Not an image path');
-    const res = this.ensureOk(await this.client.get(url));
-    if (!res.headers.get('content-type')?.startsWith('image/')) {
-      await res.body?.cancel();
-      throw new UpstreamError('Catalog returned a non-image response');
-    }
-    return res;
+  image(src: string): Promise<CoverImage> {
+    return this.covers.get(src);
   }
 
   private ensureOk(res: Response): Response {

@@ -40,7 +40,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    mem_limit: 160m
+    # Unpacking books and resizing covers happens outside the JS heap (capped at 96 MB).
+    mem_limit: 256m
 
   db:
     image: postgres:17-alpine

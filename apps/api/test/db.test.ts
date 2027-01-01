@@ -19,6 +19,7 @@ describe('schema', () => {
     );
     expect(rows.map((r) => r.table_name)).toEqual([
       'bookmarks',
+      'catalog_books',
       'favorites',
       'quotes',
       'reading_progress',

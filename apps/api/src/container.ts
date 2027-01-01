@@ -1,7 +1,9 @@
+import path from 'node:path';
 import type { MiddlewareHandler } from 'hono';
 import { systemClock, type Clock } from './core/clock';
 import type { Config } from './core/config';
 import type { Database } from './core/db';
+import { FileCache } from './core/file-cache';
 import type { AppEnv, Controller } from './core/http';
 import type { Logger } from './core/logger';
 import { FixedWindowRateLimiter } from './core/rate-limiter';
@@ -18,10 +20,11 @@ import { sessionMiddleware } from './modules/auth/session.middleware';
 import { SessionRepository } from './modules/auth/session.repository';
 import { UserRepository } from './modules/auth/user.repository';
 import { BookDownloader } from './modules/catalog/book-downloader';
-import { BookFileCache } from './modules/catalog/book-file-cache';
 import { CatalogClient } from './modules/catalog/catalog.client';
 import { CatalogController } from './modules/catalog/catalog.controller';
 import { CatalogService } from './modules/catalog/catalog.service';
+import { CoverService } from './modules/catalog/cover.service';
+import { CatalogIndexRepository } from './modules/catalog/index/catalog-index.repository';
 import { HealthController } from './modules/health/health.controller';
 import { HealthService } from './modules/health/health.service';
 import {
@@ -34,6 +37,9 @@ import {
 import { SyncController } from './modules/sync/sync.controller';
 import { SyncService } from './modules/sync/sync.service';
 
+const MB = 1024 * 1024;
+const CATALOG_LIMIT_FACTOR = 8;
+
 export interface ContainerDeps {
   db: Database;
   logger: Logger;
@@ -45,6 +51,8 @@ export interface Container {
   config: Config;
   logger: Logger;
   apiLimiter: FixedWindowRateLimiter;
+  /** Cheap catalog reads: search as you type and covers come in bursts. */
+  catalogLimiter: FixedWindowRateLimiter;
   sessionMiddleware: MiddlewareHandler<AppEnv>;
   controllers: Controller[];
   auth: AuthService;
@@ -75,14 +83,22 @@ export function createContainer(config: Config, deps: ContainerDeps): Container 
   const [primaryCatalogHost = 'flibusta.is'] = config.catalogHosts;
   const catalogUrl = new URL(`https://${primaryCatalogHost}`);
   const catalogClient = new CatalogClient([...config.catalogHosts, ...config.catalogMirrorHosts], fetchFn);
+  const mirrors = config.catalogMirrorHosts.map((host) => new URL(`https://${host}`));
   const books = new BookDownloader(
     catalogClient,
-    new BookFileCache(config.BOOK_CACHE_DIR, config.BOOK_CACHE_MAX_MB * 1024 * 1024),
+    new FileCache(config.BOOK_CACHE_DIR, config.BOOK_CACHE_MAX_MB * MB),
     catalogUrl,
-    config.catalogMirrorHosts.map((host) => new URL(`https://${host}`)),
+    mirrors,
     deps.logger,
   );
-  const catalog = new CatalogService(catalogClient, books, catalogUrl);
+  const covers = new CoverService(
+    catalogClient,
+    new FileCache(path.join(config.BOOK_CACHE_DIR, 'covers'), config.COVER_CACHE_MAX_MB * MB),
+    catalogUrl,
+    mirrors,
+    deps.logger,
+  );
+  const catalog = new CatalogService(catalogClient, new CatalogIndexRepository(db), books, covers, catalogUrl);
 
   const controllers: Controller[] = [
     new HealthController(new HealthService(db)),
@@ -100,6 +116,7 @@ export function createContainer(config: Config, deps: ContainerDeps): Container 
     config,
     logger: deps.logger,
     apiLimiter: new FixedWindowRateLimiter(config.API_RATE_LIMIT_PER_MIN, 60_000, clock),
+    catalogLimiter: new FixedWindowRateLimiter(config.API_RATE_LIMIT_PER_MIN * CATALOG_LIMIT_FACTOR, 60_000, clock),
     sessionMiddleware: sessionMiddleware(auth, cookie),
     controllers,
     auth,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { catalogImageUrl } from './CatalogApi';
+import { catalogCoverUrl, catalogImageUrl } from './CatalogApi';
 
 describe('catalogImageUrl', () => {
   it('routes absolute catalog images through the API', () => {
@@ -9,5 +9,12 @@ describe('catalogImageUrl', () => {
   });
   it('resolves relative OPDS links against the main host', () => {
     expect(catalogImageUrl('/i/2/c.png')).toBe('/api/catalog/image?src=https%3A%2F%2Fflibusta.is%2Fi%2F2%2Fc.png');
+  });
+});
+
+describe('catalogCoverUrl', () => {
+  it('follows the catalog layout: last two digits of the id, without leading zeros', () => {
+    expect(catalogCoverUrl('229751')).toBe(catalogImageUrl('/i/51/229751/cover.jpg'));
+    expect(catalogCoverUrl('400005')).toBe(catalogImageUrl('/i/5/400005/cover.jpg'));
   });
 });

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { pino } from 'pino';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BookDownloader } from '../src/modules/catalog/book-downloader';
-import { BookFileCache } from '../src/modules/catalog/book-file-cache';
+import { FileCache } from '../src/core/file-cache';
 import { CatalogClient } from '../src/modules/catalog/catalog.client';
 
 const MAIN = 'flibusta.is';
@@ -31,7 +31,7 @@ function downloader(main: Site, mirror: Site, cacheDir = dir) {
   }) as unknown as typeof fetch;
   return new BookDownloader(
     new CatalogClient([MAIN, MIRROR], fetchFn, 5_000, 0, 0),
-    new BookFileCache(cacheDir, 1024 * 1024),
+    new FileCache(cacheDir, 1024 * 1024),
     new URL(`https://${MAIN}`),
     [new URL(`https://${MIRROR}`)],
     pino({ level: 'silent' }),
@@ -94,11 +94,11 @@ describe('BookDownloader', () => {
   });
 });
 
-describe('BookFileCache', () => {
+describe('FileCache', () => {
   const body = (n: number) => new Response('x'.repeat(n)).body!;
 
   it('removes the least recently opened books above the limit', async () => {
-    const cache = new BookFileCache(dir, 100);
+    const cache = new FileCache(dir, 100);
     await cache.save('1.fb2', body(40));
     await cache.save('2.fb2', body(40));
     await utimes(path.join(dir, '1.fb2'), new Date(2_000), new Date(2_000));
@@ -109,7 +109,7 @@ describe('BookFileCache', () => {
   });
 
   it('counts books saved at the same moment', async () => {
-    const cache = new BookFileCache(dir, 100);
+    const cache = new FileCache(dir, 100);
     await Promise.all(['1.fb2', '2.fb2', '3.fb2'].map((key) => cache.save(key, body(40))));
     expect((await readdir(dir)).length).toBe(2);
   });
@@ -118,12 +118,12 @@ describe('BookFileCache', () => {
     await writeFile(path.join(dir, 'x.tmp'), 'half');
     await writeFile(path.join(dir, '1.fb2'), 'x'.repeat(90));
     await utimes(path.join(dir, '1.fb2'), new Date(1_000), new Date(1_000));
-    await new BookFileCache(dir, 100).save('2.fb2', body(40));
+    await new FileCache(dir, 100).save('2.fb2', body(40));
     expect(await readdir(dir)).toEqual(['2.fb2']);
   });
 
   it('refuses keys that could leave the directory', async () => {
-    expect(await new BookFileCache(dir, 100).open('../secret')).toBeNull();
-    await expect(new BookFileCache(dir, 100).save('../x.fb2', body(1))).rejects.toThrow(/Invalid cache key/);
+    expect(await new FileCache(dir, 100).open('../secret')).toBeNull();
+    await expect(new FileCache(dir, 100).save('../x.fb2', body(1))).rejects.toThrow(/Invalid cache key/);
   });
 });

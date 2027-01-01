@@ -64,3 +64,36 @@ test('a recent book missing on this device is fetched in the background', async 
   await page.goto('/');
   await fetched;
 });
+
+test('search results follow the typing, and Flibusta is asked only when our catalog has nothing', async ({ page }) => {
+  await mockCatalog(page);
+  let live = 0;
+  page.on('request', (r) => {
+    if (r.url().includes('/api/catalog/search')) live += 1;
+  });
+  await page.route('**/api/catalog/books?**', (route) => {
+    const q = new URL(route.request().url()).searchParams.get('q')!;
+    const books = q.startsWith('known') ? [{ id: '801', title: `Result for ${q}`, author: 'A' }] : [];
+    return route.fulfill({ json: { books } });
+  });
+  await register(page, uniqueNickname());
+  await page.goto('/search');
+  const input = page.getByRole('searchbox').or(page.getByRole('textbox')).first();
+  await input.fill('known');
+  await expect(page.getByRole('link', { name: /Result for known/ })).toBeVisible();
+  await input.fill('known book');
+  await expect(page.getByRole('link', { name: /Result for known book/ })).toBeVisible();
+  expect(live).toBe(0);
+  await input.fill('brand new');
+  await expect(page.getByRole('link', { name: /Mocked Catalog Book/ })).toBeVisible();
+  expect(live).toBe(1);
+});
+
+test('the top result is downloaded while the reader looks at it', async ({ page }) => {
+  await mockCatalog(page);
+  await register(page, uniqueNickname());
+  await page.goto('/search');
+  const fetched = page.waitForRequest((r) => r.url().includes('/api/catalog/book/777/fb2'));
+  await page.getByRole('searchbox').or(page.getByRole('textbox')).first().fill('mock');
+  await fetched;
+});

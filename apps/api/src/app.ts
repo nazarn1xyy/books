@@ -11,6 +11,9 @@ const DEFAULT_MAX_BODY_BYTES = 256 * 1024;
 /** Routes that legitimately accept larger bodies. */
 const MAX_BODY_BYTES_BY_PATH: Readonly<Record<string, number>> = { '/api/sync/push': SYNC_PUSH_MAX_BYTES };
 
+/** Served from our own database and disk, in bursts: they must not use up the limit of everything else. */
+const CATALOG_READS: ReadonlySet<string> = new Set(['/api/catalog/books', '/api/catalog/image']);
+
 const limitBody = (maxSize: number) =>
   bodyLimit({
     maxSize,
@@ -36,7 +39,9 @@ export function createApp(container: Container): Hono<AppEnv> {
   for (const controller of container.controllers) {
     if (controller.usesSession) app.use(`${controller.basePath}/*`, container.sessionMiddleware);
   }
-  app.use(rateLimit(container.apiLimiter, userOrIpKey('api')));
+  const defaultLimit = rateLimit(container.apiLimiter, userOrIpKey('api'));
+  const catalogLimit = rateLimit(container.catalogLimiter, userOrIpKey('catalog'));
+  app.use((c, next) => (CATALOG_READS.has(c.req.path) ? catalogLimit : defaultLimit)(c, next));
 
   for (const controller of container.controllers) {
     app.route(controller.basePath, controller.routes());

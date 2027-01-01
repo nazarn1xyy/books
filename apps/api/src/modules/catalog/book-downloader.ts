@@ -1,18 +1,25 @@
 import type { BookFormat } from '@libify/shared';
 import { NotFoundError, UpstreamError } from '../../core/errors';
+import type { FileCache } from '../../core/file-cache';
 import { hedge } from '../../core/hedge';
 import type { Logger } from '../../core/logger';
-import type { BookFile, BookFileCache } from './book-file-cache';
+import { Semaphore } from '../../core/semaphore';
+import { slimFb2 } from './book-slimmer';
 import type { CatalogClient } from './catalog.client';
 
 /** Disk problems: the book itself is fine, so it is streamed without being cached. */
 const DISK_ERRORS = new Set(['ENOSPC', 'EDQUOT', 'EACCES', 'EPERM', 'EROFS', 'ENOENT', 'ENOTDIR', 'EMFILE']);
 const BODY_TIMEOUT_MS = 90_000;
 const BODY_ATTEMPTS = 2;
+/** Originals above this are kept as they are: unpacking them would not fit the API's memory. */
+const MAX_SLIM_SOURCE_BYTES = 12 * 1024 * 1024;
+const SLIM_SUFFIX = '.slim';
 
 export interface BookDownload {
   body: ReadableStream<Uint8Array> | null;
   size: number | null;
+  /** The body is a gzipped document (Content-Encoding), not the original file. */
+  gzipped: boolean;
 }
 
 export interface BookDownloaderOptions {
@@ -27,28 +34,37 @@ export interface BookDownloaderOptions {
  */
 export class BookDownloader {
   private readonly pending = new Map<string, Promise<void>>();
+  /** One book at a time is unpacked in memory. */
+  private readonly slimming = new Semaphore(1);
   private readonly hedgeAfterMs: number;
 
   constructor(
     private readonly client: CatalogClient,
-    private readonly cache: BookFileCache,
+    private readonly cache: FileCache,
     private readonly baseUrl: URL,
     private readonly mirrors: readonly URL[],
     private readonly logger: Logger,
     options: BookDownloaderOptions = {},
   ) {
-    this.hedgeAfterMs = options.hedgeAfterMs ?? 700;
+    this.hedgeAfterMs = options.hedgeAfterMs ?? 100;
   }
 
   async open(bookId: string, format: BookFormat): Promise<BookDownload> {
     const key = `${bookId}.${format}`;
-    const cached = await this.cache.open(key);
+    const cached = await this.openStored(key);
     if (cached) return cached;
 
     await this.store(key, bookId, format);
-    const stored: BookFile | null = await this.cache.open(key);
+    const stored = await this.openStored(key);
     if (stored) return stored;
-    return { body: (await this.request(bookId, format, this.sources(format))).body, size: null };
+    return { body: (await this.request(bookId, format, this.sources(format))).body, size: null, gzipped: false };
+  }
+
+  private async openStored(key: string): Promise<BookDownload | null> {
+    const slim = await this.cache.open(key + SLIM_SUFFIX);
+    if (slim) return { ...slim, gzipped: true };
+    const original = await this.cache.open(key);
+    return original && { ...original, gzipped: false };
   }
 
   /** One download per book, however many readers wait for it. It goes on if they all leave. */
@@ -71,6 +87,7 @@ export class BookDownloader {
       try {
         const size = await this.cache.save(key, res.body, AbortSignal.timeout(BODY_TIMEOUT_MS));
         this.logger.info({ bookId, format, from: new URL(res.url || this.baseUrl).host, size, ms: Math.round(performance.now() - startedAt) }, 'book downloaded');
+        if (format === 'fb2' && size <= MAX_SLIM_SOURCE_BYTES) await this.slimming.run(() => this.slim(key));
         return;
       } catch (err) {
         if (DISK_ERRORS.has((err as NodeJS.ErrnoException).code ?? '')) {
@@ -82,6 +99,19 @@ export class BookDownloader {
       }
     }
     throw new UpstreamError(`Book download failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+  }
+
+  /** Replaces the stored original with its light version. Any trouble leaves the original in place. */
+  private async slim(key: string): Promise<void> {
+    try {
+      const original = await this.cache.read(key);
+      const slim = await slimFb2(original);
+      if (!slim || slim.length >= original.length) return;
+      await this.cache.save(key + SLIM_SUFFIX, slim);
+      await this.cache.remove(key);
+    } catch (err) {
+      this.logger.warn({ err, key }, 'book kept as downloaded');
+    }
   }
 
   private sources(format: BookFormat): URL[] {

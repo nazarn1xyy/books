@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search as SearchIcon, X, Loader2 } from 'lucide-react';
+import type { Book } from '@/entities/book/model/types';
 import { BookCard } from '@/entities/book/ui/BookCard';
 import { useHotkey } from '@/shared/lib/hooks/useHotkey';
 import { EmptyState } from '@/shared/ui/EmptyState';
@@ -9,9 +10,11 @@ import { useDebouncedValue } from '@/shared/lib/hooks/useDebouncedValue';
 import { useKeyboardHeight } from '@/shared/lib/hooks/useKeyboardHeight';
 import { useLanguage } from '@/shared/i18n/LanguageContext';
 import { MIN_SEARCH_LENGTH, useCatalogSearch } from '../model/useCatalogSearch';
+import { usePreloadBooks } from '../model/usePreloadBooks';
 
-/** Typing pause before searching; Flibusta is slow, so do not fire on every keystroke. */
-const SEARCH_DEBOUNCE_MS = 600;
+/** Typing pause before searching: the local catalog answers at once, so results follow the typing. */
+const SEARCH_DEBOUNCE_MS = 150;
+const NO_BOOKS: Book[] = [];
 
 export function SearchPage() {
     const [searchParams] = useSearchParams();
@@ -27,9 +30,9 @@ export function SearchPage() {
     });
 
     const active = debouncedQuery.length >= MIN_SEARCH_LENGTH;
-    // A new query shows the spinner, not the previous query's results.
-    const loading = active && (search.isLoading || search.isPlaceholderData);
-    const results = active ? (search.data ?? []) : [];
+    const loading = active && search.isLoading;
+    const results = active ? search.books : [];
+    usePreloadBooks(loading ? NO_BOOKS : results);
 
     return (
         <div className="min-h-[100dvh] h-[100dvh] flex flex-col bg-app pt-statusbar overflow-hidden">
@@ -86,7 +89,7 @@ export function SearchPage() {
                     <div className="flex flex-col items-center justify-center py-16 text-center">
                         <p className="text-muted mb-4">{t('errors.networkError')}</p>
                         <button
-                            onClick={() => void search.refetch()}
+                            onClick={search.retry}
                             className="px-4 py-2 bg-fg/10 rounded-full text-fg text-sm hover:bg-fg/20 transition-colors"
                         >
                             {t('common.retry')}

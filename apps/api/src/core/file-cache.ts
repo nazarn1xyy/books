@@ -1,25 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { mkdir, open, readdir, rename, rm, stat, utimes } from 'node:fs/promises';
+import { mkdir, open, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 
-export interface BookFile {
+export interface CachedFile {
   size: number;
   body: ReadableStream<Uint8Array>;
 }
 
 const TMP_SUFFIX = '.tmp';
-/** Pruning goes below the limit, so it does not run again on the very next book. */
+/** Pruning goes below the limit, so it does not run again on the very next file. */
 const PRUNE_TO = 0.9;
 
 /**
- * Downloaded book files on disk, least recently opened removed first. Files appear only once they
- * are complete (temp file + rename), so a reader never gets half a book.
+ * Files on disk, least recently opened removed first. They appear only once complete (temp file +
+ * rename), so a reader never gets half a book.
  */
-export class BookFileCache {
+export class FileCache {
   private totalBytes: Promise<number> | null = null;
 
   constructor(
@@ -28,7 +28,7 @@ export class BookFileCache {
   ) {}
 
   /** The stored file, or null when it is not cached (or the disk is unreadable). */
-  async open(key: string): Promise<BookFile | null> {
+  async open(key: string): Promise<CachedFile | null> {
     try {
       const handle = await open(this.pathOf(key), 'r');
       const { size } = await handle.stat();
@@ -42,11 +42,20 @@ export class BookFileCache {
     }
   }
 
-  async save(key: string, body: ReadableStream<Uint8Array>, signal?: AbortSignal): Promise<number> {
+  async read(key: string): Promise<Buffer> {
+    return readFile(this.pathOf(key));
+  }
+
+  async remove(key: string): Promise<void> {
+    await rm(this.pathOf(key), { force: true }); // the running total is corrected by the next prune
+  }
+
+  async save(key: string, body: ReadableStream<Uint8Array> | Uint8Array, signal?: AbortSignal): Promise<number> {
     await this.init();
     const tmp = path.join(this.dir, `${randomUUID()}${TMP_SUFFIX}`);
     try {
-      await pipeline(Readable.fromWeb(body as unknown as NodeReadableStream), createWriteStream(tmp), { signal });
+      if (body instanceof Uint8Array) await writeFile(tmp, body);
+      else await pipeline(Readable.fromWeb(body as unknown as NodeReadableStream), createWriteStream(tmp), { signal });
       const { size } = await stat(tmp);
       if (size === 0) throw new Error('Empty body');
       await rename(tmp, this.pathOf(key));
@@ -59,7 +68,7 @@ export class BookFileCache {
   }
 
   private pathOf(key: string): string {
-    if (!/^\d+\.[a-z0-9]+$/.test(key)) throw new Error(`Invalid cache key: ${key}`);
+    if (!/^[a-z0-9]+(\.[a-z0-9]+)+$/.test(key)) throw new Error(`Invalid cache key: ${key}`);
     return path.join(this.dir, key);
   }
 
@@ -72,13 +81,13 @@ export class BookFileCache {
       }
       return (await this.list()).reduce((sum, file) => sum + file.size, 0);
     })().catch((err: unknown) => {
-      this.totalBytes = null; // try again with the next book
+      this.totalBytes = null; // try again with the next file
       throw err;
     });
     return this.totalBytes;
   }
 
-  /** Updates are chained, so books finishing at the same moment are all counted. */
+  /** Updates are chained, so files finishing at the same moment are all counted. */
   private async grow(bytes: number): Promise<void> {
     this.totalBytes = this.init().then((before) => {
       const total = before + bytes;
@@ -87,7 +96,7 @@ export class BookFileCache {
     try {
       await this.totalBytes;
     } catch {
-      this.totalBytes = null; // the book is stored; count again next time
+      this.totalBytes = null; // the file is stored; count again next time
     }
   }
 

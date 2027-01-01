@@ -4,12 +4,14 @@ import { BottomNav } from './BottomNav';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
 import { Sidebar } from './Sidebar';
 import { PageFallback } from './PageFallback';
+import { usePreloadOnHover } from './usePreloadOnHover';
 import { usePreloadRecentBooks } from './usePreloadRecentBooks';
 
 /** Signed-in shell: page content plus Sidebar (lg) / BottomNav (mobile). */
 export function AppLayout() {
   const { pathname } = useLocation();
   usePreloadRecentBooks();
+  usePreloadOnHover();
   return (
     <>
       <div className="min-h-screen bg-app animate-page-in lg:ml-[var(--sidebar-width)]" key={pathname}>

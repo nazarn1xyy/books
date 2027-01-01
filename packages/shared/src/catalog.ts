@@ -10,6 +10,16 @@ export const catalogBookParamsSchema = z.object({
 });
 export const catalogImageQuerySchema = z.object({ src: z.string().min(1).max(2048) });
 
+export interface CatalogBook {
+  id: string;
+  title: string;
+  author: string;
+}
+export interface CatalogBooksResponse {
+  /** Best matches first. Empty also when the local catalog has not been imported yet. */
+  books: CatalogBook[];
+}
+
 export const aiSummarizeRequestSchema = z.object({ text: z.string().trim().min(1).max(20_000) });
 export interface AiSummarizeResponse {
   summary: string;

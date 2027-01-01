@@ -22,6 +22,13 @@
       "when": 1795507023252,
       "tag": "0002_modern_ultragirl",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798802804553,
+      "tag": "0003_curved_famine",
+      "breakpoints": true
     }
   ]
 }

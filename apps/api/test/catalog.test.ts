@@ -1,3 +1,5 @@
+import { gunzipSync } from 'node:zlib';
+import sharp from 'sharp';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { CatalogClient } from '../src/modules/catalog/catalog.client';
 import { createTestContext } from './helpers';
@@ -130,6 +132,47 @@ describe('catalog routes', () => {
   it('validates book id and format', async () => {
     expect((await ctx.client().get('/api/catalog/book/abc/fb2')).status).toBe(400);
     expect((await ctx.client().get('/api/catalog/book/1/exe')).status).toBe(400);
+  });
+
+  it('serves a light gzipped book, unpacked for clients without gzip', async () => {
+    const xml = `<?xml version="1.0"?><FictionBook><body><p>${'Text. '.repeat(50)}</p></body><binary id="x">${'A'.repeat(5000)}</binary><binary id="y">${'B'.repeat(5000)}</binary></FictionBook>`;
+    handler = () => new Response(xml, { headers: { 'content-type': 'application/fb2' } });
+    const plain = await ctx.client().get('/api/catalog/book/140/fb2');
+    expect(plain.headers.get('content-encoding')).toBeNull();
+    expect(await plain.text()).not.toContain('BBBB');
+    const packed = await ctx.client().get('/api/catalog/book/140/fb2', { 'accept-encoding': 'gzip, br' });
+    expect(packed.headers.get('content-encoding')).toBe('gzip');
+    expect(packed.headers.get('vary')).toMatch(/accept-encoding/i);
+    expect(gunzipSync(Buffer.from(await packed.arrayBuffer())).toString()).toContain('Text. Text.');
+  });
+
+  it('turns covers into small WebP once, and finds missing ones on the mirror', async () => {
+    const png = await sharp({ create: { width: 1000, height: 1500, channels: 3, background: '#252' } }).png().toBuffer();
+    const src = encodeURIComponent('https://flibusta.is/i/41/141/cover.jpg');
+    handler = (url) =>
+      url.host === 'flibusta.site' ? new Response(new Uint8Array(png), { headers: { 'content-type': 'image/png' } }) : new Response('', { status: 404 });
+    const res = await ctx.client().get(`/api/catalog/image?src=${src}`);
+    expect(res.headers.get('content-type')).toBe('image/webp');
+    expect((await sharp(Buffer.from(await res.arrayBuffer())).metadata()).width).toBe(480);
+    calls.length = 0;
+    expect((await ctx.client().get(`/api/catalog/image?src=${src}`)).status).toBe(200);
+    expect(calls).toEqual([]);
+  });
+
+  it('remembers that a book has no cover', async () => {
+    handler = () => new Response('', { status: 404 });
+    const src = encodeURIComponent('https://flibusta.is/i/42/142/cover.jpg');
+    expect((await ctx.client().get(`/api/catalog/image?src=${src}`)).status).toBe(404);
+    calls.length = 0;
+    expect((await ctx.client().get(`/api/catalog/image?src=${src}`)).status).toBe(404);
+    expect(calls).toEqual([]);
+  });
+
+  it('does not count covers and local search against the general limit', async () => {
+    const client = ctx.client();
+    const from = { 'x-forwarded-for': '203.0.113.77' };
+    for (let i = 0; i < 130; i++) await client.get('/api/catalog/books?q=x', from);
+    expect((await client.get('/api/health', from)).status).toBe(200);
   });
 
   it('serves images only from allowed hosts and with image extensions', async () => {

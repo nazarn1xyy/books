@@ -30,6 +30,10 @@ export async function register(page: Page, nickname: string, password = 'passwor
 export async function mockCatalog(page: Page): Promise<void> {
   const opds = readFileSync(fixture('opds-search.xml'), 'utf8');
   const fb2 = readFileSync(fixture('sample.fb2'));
+  await page.route('**/api/catalog/books?**', (route) =>
+    route.fulfill({ json: { books: [{ id: '777', title: 'Mocked Catalog Book', author: 'Mock Author' }] } }),
+  );
+  await page.route('**/api/catalog/image?**', (route) => route.fulfill({ status: 404 }));
   await page.route('**/api/catalog/search**', (route) =>
     route.fulfill({ status: 200, contentType: 'application/atom+xml', body: opds }),
   );

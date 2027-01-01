@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { customType, index, integer, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { BOOK_STATUSES, USER_ROLES } from '@libify/shared';
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
@@ -115,4 +115,26 @@ export const favorites = pgTable(
     coverUrl: text('cover_url'),
   },
   (t) => [primaryKey({ columns: [t.userId, t.bookId] }), index('favorites_sync_idx').on(t.userId, t.syncedAt)],
+);
+
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
+
+/**
+ * Local copy of the Flibusta catalog, fb2 books only. Rebuilt nightly by CatalogImporter, which
+ * replaces the whole table: nothing may reference it, and index names must match the importer's.
+ */
+export const catalogBooks = pgTable(
+  'catalog_books',
+  {
+    id: integer('id').primaryKey(),
+    title: text('title').notNull(),
+    author: text('author').notNull(),
+    lang: text('lang').notNull(),
+    downloads: integer('downloads').notNull(),
+    /** Normalized title (see normalizeSearchText). */
+    titleKey: text('title_key').notNull(),
+    /** Normalized words of the title, subtitle and author names. */
+    search: tsvector('search').notNull(),
+  },
+  (t) => [index('catalog_books_search_idx').using('gin', t.search), index('catalog_books_title_idx').on(t.titleKey)],
 );

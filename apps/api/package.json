@@ -19,10 +19,12 @@
     "@libify/shared": "*",
     "@node-rs/argon2": "^2.2.2",
     "drizzle-orm": "^0.45.4",
+    "fflate": "^0.8.4",
     "hono": "^4.13.19",
     "lru-cache": "^11.5.3",
     "pino": "^10.4.0",
     "postgres": "^3.4.9",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {

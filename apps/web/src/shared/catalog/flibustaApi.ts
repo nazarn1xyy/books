@@ -2,7 +2,7 @@ import type { Book } from '@/entities/book/model/types';
 import { getCachedBook, cacheBook } from './bookCache';
 import { parseBookData } from './fb2Parser';
 import { decodeEntities } from './decodeEntities';
-import { CATALOG_ORIGIN, catalogImageUrl } from '@/shared/api/CatalogApi';
+import { CATALOG_ORIGIN, catalogCoverUrl, catalogImageUrl } from '@/shared/api/CatalogApi';
 import { ApiError } from '@/shared/api/ApiError';
 import { services } from '@/shared/services';
 
@@ -10,7 +10,28 @@ import { services } from '@/shared/services';
 // (used by MyBooks.tsx via `import { parseBookData } from './flibustaApi'`)
 export { parseBookData } from './fb2Parser';
 
-export async function fetchBooks(query: string = ''): Promise<Book[]> {
+/** Search in the catalog copy on our server. */
+export async function searchLocalCatalog(query: string): Promise<Book[]> {
+    const books = await services().catalog.searchBooks(query);
+    return books.map(({ id, title, author }) => ({
+        id,
+        title: decodeEntities(title || 'Unknown Title'),
+        author: decodeEntities(author || 'Unknown Author'),
+        cover: catalogCoverUrl(id),
+        description: '',
+        genre: '',
+        contentUrl: `${CATALOG_ORIGIN}/b/${id}/fb2`,
+    }));
+}
+
+/** The fast catalog first, live Flibusta when it has nothing (or is unavailable). */
+export async function fetchBooks(query: string): Promise<Book[]> {
+    const local = await searchLocalCatalog(query).catch(() => []);
+    return local.length > 0 ? local : searchFlibusta(query);
+}
+
+/** Live search on Flibusta. */
+export async function searchFlibusta(query: string): Promise<Book[]> {
     if (!query) {
         return [];
     }
