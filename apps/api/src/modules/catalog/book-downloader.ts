@@ -25,6 +25,8 @@ export interface BookDownload {
 export interface BookDownloaderOptions {
   /** Silence from the catalog after which the mirror is asked too. */
   hedgeAfterMs?: number;
+  /** Receives the cover found inside a downloaded book. */
+  onCover?(bookId: string, image: Uint8Array): void;
 }
 
 /**
@@ -44,7 +46,7 @@ export class BookDownloader {
     private readonly baseUrl: URL,
     private readonly mirrors: readonly URL[],
     private readonly logger: Logger,
-    options: BookDownloaderOptions = {},
+    private readonly options: BookDownloaderOptions = {},
   ) {
     this.hedgeAfterMs = options.hedgeAfterMs ?? 100;
   }
@@ -87,7 +89,7 @@ export class BookDownloader {
       try {
         const size = await this.cache.save(key, res.body, AbortSignal.timeout(BODY_TIMEOUT_MS));
         this.logger.info({ bookId, format, from: new URL(res.url || this.baseUrl).host, size, ms: Math.round(performance.now() - startedAt) }, 'book downloaded');
-        if (format === 'fb2' && size <= MAX_SLIM_SOURCE_BYTES) await this.slimming.run(() => this.slim(key));
+        if (format === 'fb2' && size <= MAX_SLIM_SOURCE_BYTES) await this.slimming.run(() => this.slim(key, bookId));
         return;
       } catch (err) {
         if (DISK_ERRORS.has((err as NodeJS.ErrnoException).code ?? '')) {
@@ -102,12 +104,14 @@ export class BookDownloader {
   }
 
   /** Replaces the stored original with its light version. Any trouble leaves the original in place. */
-  private async slim(key: string): Promise<void> {
+  private async slim(key: string, bookId: string): Promise<void> {
     try {
       const original = await this.cache.read(key);
       const slim = await slimFb2(original);
-      if (!slim || slim.length >= original.length) return;
-      await this.cache.save(key + SLIM_SUFFIX, slim);
+      if (!slim) return;
+      if (slim.cover) this.options.onCover?.(bookId, slim.cover);
+      if (slim.document.length >= original.length) return;
+      await this.cache.save(key + SLIM_SUFFIX, slim.document);
       await this.cache.remove(key);
     } catch (err) {
       this.logger.warn({ err, key }, 'book kept as downloaded');

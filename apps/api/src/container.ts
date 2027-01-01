@@ -84,19 +84,19 @@ export function createContainer(config: Config, deps: ContainerDeps): Container 
   const catalogUrl = new URL(`https://${primaryCatalogHost}`);
   const catalogClient = new CatalogClient([...config.catalogHosts, ...config.catalogMirrorHosts], fetchFn);
   const mirrors = config.catalogMirrorHosts.map((host) => new URL(`https://${host}`));
+  const covers = new CoverService(
+    catalogClient,
+    new FileCache(path.join(config.BOOK_CACHE_DIR, 'covers'), config.COVER_CACHE_MAX_MB * MB),
+    catalogUrl,
+    deps.logger,
+  );
   const books = new BookDownloader(
     catalogClient,
     new FileCache(config.BOOK_CACHE_DIR, config.BOOK_CACHE_MAX_MB * MB),
     catalogUrl,
     mirrors,
     deps.logger,
-  );
-  const covers = new CoverService(
-    catalogClient,
-    new FileCache(path.join(config.BOOK_CACHE_DIR, 'covers'), config.COVER_CACHE_MAX_MB * MB),
-    catalogUrl,
-    mirrors,
-    deps.logger,
+    { onCover: (id, image) => void covers.remember(id, image).catch((err: unknown) => deps.logger.warn({ err, id }, 'cover not stored')) },
   );
   const catalog = new CatalogService(catalogClient, new CatalogIndexRepository(db), books, covers, catalogUrl);
 

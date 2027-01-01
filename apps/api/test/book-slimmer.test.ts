@@ -10,7 +10,7 @@ const big = await image(900);
 const TEXT = '<body><section><p>Текст книги &amp; ещё</p></section></body>';
 const fb2 = (binaries: string, cover = '') =>
   `<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns:l="x"><description>${cover}</description>${TEXT}${binaries}</FictionBook>`;
-const slim = async (xml: string) => gunzipSync((await slimFb2(zipSync({ 'b.fb2': strToU8(xml) })))!).toString('utf8');
+const slim = async (xml: string) => gunzipSync((await slimFb2(zipSync({ 'b.fb2': strToU8(xml) })))!.document).toString('utf8');
 
 describe('slimFb2', () => {
   it('drops pictures, keeps the text and a small version of the declared cover', async () => {
@@ -31,7 +31,7 @@ describe('slimFb2', () => {
 
   it('keeps the bytes of other encodings', async () => {
     const xml = Buffer.concat([Buffer.from('<?xml version="1.0" encoding="windows-1251"?><FictionBook><p>'), Buffer.from([0xcf, 0xf0]), Buffer.from('</p></FictionBook>')]);
-    expect(gunzipSync((await slimFb2(xml))!)).toEqual(xml);
+    expect(gunzipSync((await slimFb2(xml))!.document)).toEqual(xml);
   });
 
   it('does not touch what is not an FB2 text', async () => {

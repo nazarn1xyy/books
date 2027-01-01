@@ -32,13 +32,20 @@ function unpack(file: Uint8Array): Uint8Array | null {
   return Object.values(entries)[0] ?? null;
 }
 
+export interface SlimBook {
+  /** Gzipped FB2 document. */
+  document: Buffer;
+  /** The embedded cover as a thumbnail. */
+  cover: Buffer | null;
+}
+
 /**
  * The reader shows text and a small cover, yet embedded pictures are most of a book file. Returns
  * the gzipped FB2 document without them (cover reduced to a thumbnail), on average 5 times smaller,
  * or null when the file is not something we can safely rewrite. The text is not touched: the
  * document is handled as raw bytes (latin1), so its own encoding stays intact.
  */
-export async function slimFb2(file: Uint8Array): Promise<Buffer | null> {
+export async function slimFb2(file: Uint8Array): Promise<SlimBook | null> {
   const bytes = unpack(file);
   // FB2 in UTF-16 would not survive byte-wise matching.
   if (!bytes || bytes[0] === 0 || bytes[1] === 0 || bytes[0] === 0xff || bytes[0] === 0xfe) return null;
@@ -55,7 +62,11 @@ export async function slimFb2(file: Uint8Array): Promise<Buffer | null> {
     (wanted && binaries.find((b) => b.id.replace(/^#/, '') === wanted)) ||
     binaries.find((b) => b.id.toLowerCase().includes('cover') || b.type.toLowerCase().startsWith('image/')) ||
     binaries[0];
-  const coverBlock = cover ? await shrinkCover(cover) : '';
+  const thumbnail = cover ? await thumbnailOf(cover.block) : null;
+  const coverBlock =
+    cover && thumbnail
+      ? `<binary id="${cover.id}" content-type="image/jpeg">${thumbnail.toString('base64')}</binary>`
+      : (cover?.block ?? ''); // an image we cannot read: the reader decides
 
   let kept = false;
   const slim = xml.replace(BINARY, (block) => {
@@ -63,15 +74,10 @@ export async function slimFb2(file: Uint8Array): Promise<Buffer | null> {
     kept = true;
     return coverBlock;
   });
-  return gzipAsync(Buffer.from(slim, 'latin1'), { level: 6 });
+  return { document: await gzipAsync(Buffer.from(slim, 'latin1'), { level: 6 }), cover: thumbnail };
 }
 
-async function shrinkCover({ block, id }: { block: string; id: string }): Promise<string> {
-  try {
-    const base64 = block.slice(block.indexOf('>') + 1, block.lastIndexOf('</'));
-    const thumbnail = await makeThumbnail(Buffer.from(base64, 'base64'), 'jpeg');
-    return `<binary id="${id}" content-type="image/jpeg">${thumbnail.toString('base64')}</binary>`;
-  } catch {
-    return block; // an image we cannot read: the reader decides
-  }
+async function thumbnailOf(block: string): Promise<Buffer | null> {
+  const base64 = block.slice(block.indexOf('>') + 1, block.lastIndexOf('</'));
+  return makeThumbnail(Buffer.from(base64, 'base64'), 'jpeg').catch(() => null);
 }

@@ -1,6 +1,6 @@
 import { gunzipSync } from 'node:zlib';
 import sharp from 'sharp';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CatalogClient } from '../src/modules/catalog/catalog.client';
 import { createTestContext } from './helpers';
 
@@ -146,26 +146,49 @@ describe('catalog routes', () => {
     expect(gunzipSync(Buffer.from(await packed.arrayBuffer())).toString()).toContain('Text. Text.');
   });
 
-  it('turns covers into small WebP once, and finds missing ones on the mirror', async () => {
-    const png = await sharp({ create: { width: 1000, height: 1500, channels: 3, background: '#252' } }).png().toBuffer();
-    const src = encodeURIComponent('https://flibusta.is/i/41/141/cover.jpg');
-    handler = (url) =>
-      url.host === 'flibusta.site' ? new Response(new Uint8Array(png), { headers: { 'content-type': 'image/png' } }) : new Response('', { status: 404 });
-    const res = await ctx.client().get(`/api/catalog/image?src=${src}`);
+  const png = (width: number) => sharp({ create: { width, height: width * 1.5, channels: 3, background: '#252' } }).png().toBuffer();
+  const pngResponse = (bytes: Buffer) => new Response(new Uint8Array(bytes), { headers: { 'content-type': 'image/png' } });
+  const coverOf = (id: number) => `/api/catalog/image?src=${encodeURIComponent(`https://flibusta.is/i/${id % 100}/${id}/cover.jpg`)}`;
+  const nothing = () => new Response('', { status: 404 });
+
+  it('turns covers into small WebP once', async () => {
+    const image = await png(1000);
+    handler = () => pngResponse(image);
+    const res = await ctx.client().get(coverOf(141));
     expect(res.headers.get('content-type')).toBe('image/webp');
     expect((await sharp(Buffer.from(await res.arrayBuffer())).metadata()).width).toBe(480);
     calls.length = 0;
-    expect((await ctx.client().get(`/api/catalog/image?src=${src}`)).status).toBe(200);
+    expect((await ctx.client().get(coverOf(141))).status).toBe(200);
     expect(calls).toEqual([]);
   });
 
+  it('finds a cover stored under another name on the book page', async () => {
+    const image = await png(100);
+    handler = (url) => {
+      if (url.pathname === '/b/143') return new Response('<p><img src="/i/43/143/img_12" alt="Cover image" title="Cover image"></p>');
+      return url.pathname === '/i/43/143/img_12' ? pngResponse(image) : nothing();
+    };
+    expect((await ctx.client().get(coverOf(143))).status).toBe(200);
+  });
+
   it('remembers that a book has no cover', async () => {
-    handler = (url) => new Response('<html>', { status: url.host === 'flibusta.site' ? 403 : 404 });
-    const src = encodeURIComponent('https://flibusta.is/i/42/142/cover.jpg');
-    expect((await ctx.client().get(`/api/catalog/image?src=${src}`)).status).toBe(404);
+    handler = (url) => (url.pathname.startsWith('/b/') ? new Response('<p>no picture</p>') : nothing());
+    expect((await ctx.client().get(coverOf(142))).status).toBe(404);
     calls.length = 0;
-    expect((await ctx.client().get(`/api/catalog/image?src=${src}`)).status).toBe(404);
+    expect((await ctx.client().get(coverOf(142))).status).toBe(404);
     expect(calls).toEqual([]);
+  });
+
+  it('takes the cover from a downloaded book', async () => {
+    const image = (await png(200)).toString('base64');
+    handler = () =>
+      new Response(`<?xml version="1.0"?><FictionBook><body><p>Text</p></body><binary id="a.png" content-type="image/png">${image}</binary></FictionBook>`, {
+        headers: { 'content-type': 'application/fb2' },
+      });
+    await (await ctx.client().get('/api/catalog/book/144/fb2')).text();
+    handler = nothing;
+    calls.length = 0;
+    await vi.waitFor(async () => expect((await ctx.client().get(coverOf(144))).status).toBe(200));
   });
 
   it('does not count covers and local search against the general limit', async () => {

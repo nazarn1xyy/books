@@ -42,6 +42,10 @@ export class FileCache {
     }
   }
 
+  async has(key: string): Promise<boolean> {
+    return (await stat(this.pathOf(key)).catch(() => null)) !== null;
+  }
+
   async read(key: string): Promise<Buffer> {
     return readFile(this.pathOf(key));
   }
