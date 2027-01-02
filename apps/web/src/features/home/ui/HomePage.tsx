@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { BookOpen } from 'lucide-react';
 import { BookCard } from '@/entities/book/ui/BookCard';
 import { useContinueReading } from '@/features/library';
-import { useRecommendations } from '@/features/search';
+import { usePreloadBooks, useRecommendations } from '@/features/search';
 import { useLanguage } from '@/shared/i18n/LanguageContext';
 import { useHotkey } from '@/shared/lib/hooks/useHotkey';
 import { PageScroller } from '@/shared/ui/PageScroller';
@@ -32,6 +32,7 @@ export function HomePage() {
 
   const withCovers = books.filter((book) => book.cover && !book.cover.includes('placehold.co'));
   const recommended = (withCovers.length >= 4 ? withCovers : books).slice(0, RECOMMENDED);
+  usePreloadBooks(recommended, { onDevice: 0 });
 
   return (
     <>

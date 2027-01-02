@@ -36,12 +36,30 @@ function detectEncoding(buffer: Uint8Array): string {
     return 'utf-8';
 }
 
+function isZipFile(data: ArrayBuffer): boolean {
+    const [a, b, c, d] = new Uint8Array(data, 0, Math.min(4, data.byteLength));
+    return a === 0x50 && b === 0x4B && c === 0x03 && d === 0x04;
+}
+
+/** Text in its declared encoding; UTF-8 when that encoding is unknown. */
+function decodePlain(data: ArrayBuffer | Uint8Array): string {
+    const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+    try {
+        return new TextDecoder(detectEncoding(bytes)).decode(bytes);
+    } catch {
+        return new TextDecoder('utf-8').decode(bytes);
+    }
+}
+
 /**
  * Decodes raw binary data to XML text.
  * Handles both ZIP-compressed and plain FB2 files.
  * Tries Web Worker first for non-blocking parsing, falls back to synchronous.
  */
 async function decodeToXmlText(data: ArrayBuffer): Promise<string> {
+    // Our API sends books unpacked: decoding plain text takes a few ms, starting a worker takes longer.
+    if (!isZipFile(data)) return decodePlain(data);
+
     // 1. Try to use Web Worker for heavy lifting (Unzip & Decode)
     try {
         return await new Promise<string>((resolve, reject) => {
@@ -90,40 +108,12 @@ async function decodeToXmlText(data: ArrayBuffer): Promise<string> {
  * Used when Web Worker is unavailable (e.g., on iOS/Safari).
  */
 async function decodeSynchronous(data: ArrayBuffer): Promise<string> {
+    if (!isZipFile(data)) return decodePlain(data);
     const JSZip = (await import('jszip')).default;
-
-    // Check if ZIP
-    const arr = new Uint8Array(data.slice(0, 4));
-    const isZip = arr[0] === 0x50 && arr[1] === 0x4B && arr[2] === 0x03 && arr[3] === 0x04;
-
-    if (isZip) {
-        const zip = await JSZip.loadAsync(data);
-        const fb2File = Object.values(zip.files).find(file => file.name.endsWith('.fb2'));
-
-        if (fb2File) {
-            const fileData = await fb2File.async('uint8array');
-            const encoding = detectEncoding(fileData);
-            try {
-                const decoder = new TextDecoder(encoding);
-                return decoder.decode(fileData);
-            } catch {
-                const decoder = new TextDecoder('utf-8');
-                return decoder.decode(fileData);
-            }
-        } else {
-            throw new Error('No .fb2 file found in archive');
-        }
-    } else {
-        const fileData = new Uint8Array(data);
-        const encoding = detectEncoding(fileData);
-        try {
-            const decoder = new TextDecoder(encoding);
-            return decoder.decode(fileData);
-        } catch {
-            const decoder = new TextDecoder('utf-8');
-            return decoder.decode(fileData);
-        }
-    }
+    const zip = await JSZip.loadAsync(data);
+    const fb2File = Object.values(zip.files).find(file => file.name.endsWith('.fb2'));
+    if (!fb2File) throw new Error('No .fb2 file found in archive');
+    return decodePlain(await fb2File.async('uint8array'));
 }
 
 /**

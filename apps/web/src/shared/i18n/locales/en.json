@@ -163,11 +163,6 @@
         "byAuthor": "By author",
         "label": "Sort"
     },
-    "pwa": {
-        "updateAvailable": "New version available",
-        "later": "Later",
-        "reload": "Update"
-    },
     "sync": {
         "offline": "Offline — changes will sync later",
         "syncing": "Syncing…"

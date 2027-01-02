@@ -1,5 +1,3 @@
-import { lazy, type ComponentType } from 'react';
-
 const GUARD_KEY = 'libify.chunk-reload';
 type GuardStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -40,8 +38,4 @@ export async function loadWithReload<T>(
     reload();
     return new Promise<T>(() => {}); // the page is going away
   }
-}
-
-export function lazyWithReload<C extends ComponentType<object>>(importFn: () => Promise<{ default: C }>) {
-  return lazy(() => loadWithReload(importFn));
 }

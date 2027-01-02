@@ -20,10 +20,11 @@ import { ReaderStatus } from './ReaderStatus';
 import { getBookMetadata } from '@/shared/storage/storage';
 import { ReaderSettingsSheet } from './ReaderSettingsSheet';
 import { ReaderTocDrawer } from './ReaderTocDrawer';
+import { loadWithReload } from '@/shared/lib/loadWithReload';
 import { useHotkey } from '@/shared/lib/hooks/useHotkey';
 
 // Lazy-load PDF Viewer to prevent 500KB+ pdfjs bundle from loading for FB2 books
-const ReaderPdfViewer = lazy(() => import('./ReaderPdfViewer'));
+const ReaderPdfViewer = lazy(() => loadWithReload(() => import('./ReaderPdfViewer')));
 
 function ReaderSpinner() {
   return <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-[var(--reader-text)]"></div>;

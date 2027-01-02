@@ -4,7 +4,7 @@ import { getMyBookIds, getReadingProgress } from '@/shared/storage/storage';
 
 const RECENT_BOOKS = 3;
 /** Long enough for the page itself (covers, sync) to settle first. */
-const IDLE_MS = 4_000;
+const IDLE_MS = 1_500;
 
 /** Books the reader is most likely to open next: read last, then added last. */
 function recentBookIds(): string[] {
@@ -16,22 +16,25 @@ function recentBookIds(): string[] {
     .map(({ id }) => id);
 }
 
+async function prepare(isCancelled: () => boolean): Promise<void> {
+  // Loaded on demand: the parser stays out of the start-up bundle.
+  const { preloadBooks, warmBook } = await import('@/shared/catalog/bookLoader');
+  const ids = recentBookIds();
+  if (ids[0]) await warmBook(ids[0]);
+  if (navigator.onLine && !savesData()) await preloadBooks(ids, isCancelled);
+}
+
 /**
- * Downloads the recent books missing on this device (new phone, reinstalled app, cleared storage)
- * while the reader browses, so "continue reading" opens them from the local cache.
+ * While the reader browses: keeps the book being read in memory, so "continue" opens it at once, and
+ * downloads recent books missing on this device (new phone, reinstalled app, cleared storage).
  */
 export function usePreloadRecentBooks(): void {
   useEffect(() => {
-    if (savesData()) return;
     let cancelled = false;
     let timer = 0;
     const schedule = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        if (!navigator.onLine) return;
-        // Loaded on demand: the parser stays out of the start-up bundle.
-        import('@/shared/catalog/bookLoader').then(({ preloadBooks }) => preloadBooks(recentBookIds(), () => cancelled)).catch(() => {});
-      }, IDLE_MS);
+      timer = window.setTimeout(() => void prepare(() => cancelled).catch(() => {}), IDLE_MS);
     };
     schedule();
     // The library may arrive from the server later than the page opens.

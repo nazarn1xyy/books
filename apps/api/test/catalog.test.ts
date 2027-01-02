@@ -171,6 +171,14 @@ describe('catalog routes', () => {
     expect((await ctx.client().get(coverOf(143))).status).toBe(200);
   });
 
+  it('prepares books ahead and validates the request', async () => {
+    handler = () => new Response('BOOK', { headers: { 'content-type': 'application/zip' } });
+    expect((await ctx.client().post('/api/catalog/prepare', { ids: ['150'] })).status).toBe(204);
+    for (const ids of [[], ['../x'], Array.from({ length: 9 }, () => '1')]) {
+      expect((await ctx.client().post('/api/catalog/prepare', { ids })).status).toBe(400);
+    }
+  });
+
   it('remembers that a book has no cover', async () => {
     handler = (url) => (url.pathname.startsWith('/b/') ? bookWith('') : nothing());
     expect((await ctx.client().get(coverOf(142))).status).toBe(404);

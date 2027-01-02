@@ -21,6 +21,8 @@ export const PASSWORD_MIN_LENGTH = 8;
 export const USER_ROLES = ['user', 'admin'] as const;
 export const BOOK_STATUSES = ['reading', 'plan', 'finished', 'dropped'] as const;
 export const BOOK_FORMATS = ['fb2', 'epub', 'mobi'] as const;
+/** Books one /catalog/prepare request may name. */
+export const CATALOG_PREPARE_MAX = 8;
 export const SYNC_ENTITIES = ['book', 'progress', 'quote', 'bookmark', 'favorite'] as const;
 export const SYNC_PUSH_MAX_OPS = 200;
 /**

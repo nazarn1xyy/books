@@ -1,25 +1,41 @@
 import { useEffect } from 'react';
+import { CATALOG_PREPARE_MAX } from '@libify/shared/constants';
 import type { Book } from '@/entities/book/model/types';
 import { preloadBooks } from '@/shared/catalog/bookLoader';
 import { savesData } from '@/shared/lib/savesData';
+import { services } from '@/shared/services';
 
-const TOP_RESULTS = 2;
-/** The reader is looking at the results, not typing on. */
-const SETTLED_MS = 1_000;
+const ON_DEVICE = 2;
+/** The reader is looking at the books, not typing on. */
+const SETTLED_MS = 800;
 
-/** Downloads the top results while the reader looks at them, so opening one is instant. */
-export function usePreloadBooks(books: readonly Book[]): void {
+interface Options {
+  /** How many of the first books to download to this device; the next ones only to our server. */
+  onDevice?: number;
+}
+
+/**
+ * While the reader looks at a list, its first books are downloaded here and the following ones to
+ * our server, so opening either does not wait for Flibusta.
+ */
+export function usePreloadBooks(books: readonly Book[], { onDevice = ON_DEVICE }: Options = {}): void {
   const ids = books
-    .slice(0, TOP_RESULTS)
+    .slice(0, onDevice + CATALOG_PREPARE_MAX)
     .map((book) => book.id)
     .join(',');
   useEffect(() => {
-    if (!ids || savesData()) return;
+    if (!ids) return;
     let cancelled = false;
-    const timer = setTimeout(() => void preloadBooks(ids.split(','), () => cancelled), SETTLED_MS);
+    const timer = setTimeout(() => {
+      const all = ids.split(',');
+      const here = savesData() ? [] : all.slice(0, onDevice);
+      const onServer = all.slice(here.length, here.length + CATALOG_PREPARE_MAX);
+      if (here.length > 0) void preloadBooks(here, () => cancelled);
+      if (onServer.length > 0) services().catalog.prepareBooks(onServer).catch(() => {}); // only a head start
+    }, SETTLED_MS);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [ids]);
+  }, [ids, onDevice]);
 }

@@ -40,6 +40,7 @@ export function BookListItem({ book, progress, onRemove }: { book: Book; progres
           if (e.key === 'Enter') navigate(`/reader/${book.id}`);
         }}
         style={{ transform: `translateX(${swipe.offset}px)` }}
+        data-book-id={book.id}
         className={`relative bg-surface rounded-2xl z-10 touch-pan-y select-none cursor-pointer w-full ${swipe.dragging ? 'cursor-grabbing' : 'transition-transform duration-200 ease-out'}`}
       >
         <div className="flex gap-4 p-4 pointer-events-none select-none">

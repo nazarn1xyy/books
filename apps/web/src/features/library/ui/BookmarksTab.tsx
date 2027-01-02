@@ -21,7 +21,7 @@ export function BookmarksTab({ bookmarks, loading, onDelete }: { bookmarks: Book
     <div className="space-y-4">
       {bookmarks.map((bm) => (
         <div key={bm.id} className="bg-surface border border-fg/5 rounded-2xl p-4">
-          <div className="cursor-pointer" onClick={() => navigate(`/reader/${bm.book_id}?p=${bm.paragraph_index}`)}>
+          <div className="cursor-pointer" data-book-id={bm.book_id} onClick={() => navigate(`/reader/${bm.book_id}?p=${bm.paragraph_index}`)}>
             <h2 className="text-fg font-medium text-sm mb-1 line-clamp-2">{bm.book_title ? displayTitle(bm.book_title) : t('myBooks.books')}</h2>
             <p className="text-muted text-xs line-clamp-2 italic">"{bm.preview_text || '...'}"</p>
           </div>

@@ -1,14 +1,8 @@
 import { Route, Routes } from 'react-router-dom';
 import { AuthPage, GuestRoute, ProtectedRoute } from '@/features/auth';
-import { lazyWithReload } from '@/shared/lib/lazyWithReload';
 import { AppLayout, BareLayout } from './layouts/AppLayout';
 import { PageFallback } from './layouts/PageFallback';
-
-const HomePage = lazyWithReload(() => import('@/features/home').then((m) => ({ default: m.HomePage })));
-const SearchPage = lazyWithReload(() => import('@/features/search').then((m) => ({ default: m.SearchPage })));
-const MyBooksPage = lazyWithReload(() => import('@/features/library').then((m) => ({ default: m.MyBooksPage })));
-const ReaderPage = lazyWithReload(() => import('@/features/reader').then((m) => ({ default: m.ReaderPage })));
-const AdminPage = lazyWithReload(() => import('@/features/admin').then((m) => ({ default: m.AdminPage })));
+import { AdminPage, HomePage, MyBooksPage, ReaderPage, SearchPage } from './routes';
 
 export function AppRoutes() {
   return (

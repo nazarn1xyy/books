@@ -86,3 +86,23 @@ test('dragging the results puts the keyboard away', async ({ page }) => {
   await scroller(page).dispatchEvent('touchmove');
   await expect(input).not.toBeFocused();
 });
+
+test('a tab comes back as it was left, and tapping it again scrolls to the top', async ({ page }) => {
+  await open(page);
+  await page.goto('/search');
+  await page.getByRole('searchbox').or(page.getByRole('textbox')).first().fill('catalog');
+  await expect(page.getByRole('link', { name: /Catalog Book 3,/ }).first()).toBeVisible();
+  await expect(page).toHaveURL(/q=catalog/);
+  await scroller(page).evaluate((el) => el.scrollTo(0, 700));
+  await page.waitForTimeout(100);
+
+  const tab = (name: string) => page.getByRole('link', { name, exact: true }).locator('visible=true');
+  await tab('My Books').click();
+  await expect(page).toHaveURL(/my-books/);
+  await tab('Search').click();
+  await expect(page).toHaveURL(/q=catalog/);
+  await expect.poll(() => scroller(page).evaluate((el) => el.scrollTop)).toBe(700);
+  await tab('Search').click();
+  await expect.poll(() => scroller(page).evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(page).toHaveURL(/q=catalog/);
+});

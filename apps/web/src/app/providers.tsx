@@ -3,10 +3,14 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import type { ReactNode } from 'react';
 import { AuthProvider } from '@/features/auth';
 import { LanguageProvider } from '@/shared/i18n/LanguageContext';
+import { tabMemory } from '@/shared/lib/tabMemory';
 import { queryClient } from './queryClient';
 
 const persister = createSyncStoragePersister({ storage: window.localStorage, key: 'libify.query-cache' });
-const clearQueryCache = () => queryClient.clear();
+const forgetUserData = () => {
+  queryClient.clear();
+  tabMemory.clear();
+};
 
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
@@ -15,12 +19,13 @@ export function AppProviders({ children }: { children: ReactNode }) {
       persistOptions={{
         persister,
         maxAge: 24 * 60 * 60 * 1000,
-        // Only catalog results are worth persisting; admin stats must be fresh.
-        dehydrateOptions: { shouldDehydrateQuery: (q) => q.queryKey[0] === 'catalog' && q.state.status === 'success' },
+        // Only what Home shows at start. Searches are fast, and storing every one typed would make
+        // each write (synchronous, the whole cache at once) slower and slower.
+        dehydrateOptions: { shouldDehydrateQuery: (q) => q.queryKey[1] === 'recommendations' && q.state.status === 'success' },
       }}
     >
       <LanguageProvider>
-        <AuthProvider onSignOut={clearQueryCache}>{children}</AuthProvider>
+        <AuthProvider onSignOut={forgetUserData}>{children}</AuthProvider>
       </LanguageProvider>
     </PersistQueryClientProvider>
   );

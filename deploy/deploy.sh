@@ -33,7 +33,10 @@ docker save "libify-api:$TAG" | gzip | ssh_ "gunzip | sudo docker load"
 
 echo "==> upload web + config"
 ssh_ "sudo mkdir -p $REMOTE_DIR/web $REMOTE_DIR/backups && sudo chown -R \$USER: $REMOTE_DIR"
-rsync -az --delete -e "ssh -i $SSH_KEY" apps/web/dist/ "$SERVER:$REMOTE_DIR/web/"
+# Old hashed files stay for a month: an app opened before the deploy may still ask for them.
+rsync -az --delete --exclude=/assets -e "ssh -i $SSH_KEY" apps/web/dist/ "$SERVER:$REMOTE_DIR/web/"
+rsync -az -e "ssh -i $SSH_KEY" apps/web/dist/assets/ "$SERVER:$REMOTE_DIR/web/assets/"
+ssh_ "find $REMOTE_DIR/web/assets -type f -mtime +30 -delete"
 rsync -az -e "ssh -i $SSH_KEY" deploy/docker-compose.yml deploy/Caddyfile deploy/backup.sh deploy/import-catalog.sh "$SERVER:$REMOTE_DIR/"
 
 echo "==> migrate + restart"

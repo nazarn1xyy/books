@@ -12,7 +12,8 @@ export default defineConfig({
     babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt' lets SilentUpdate choose the moment; 'autoUpdate' reloads the page under the reader.
+      registerType: 'prompt',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg', 'sitemap.xml', 'robots.txt'],
       manifest: {
         name: 'Libify - Читалка книг',
@@ -36,15 +37,25 @@ export default defineConfig({
         ]
       },
       workbox: {
-        // Take over immediately so clients stuck on an old build (e.g. the pre-v2 Supabase app) update.
-        skipWaiting: true,
+        // The worker serves the first visit too; a new version waits for SilentUpdate (or a restart).
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
-        globIgnores: ['**/charts-*.js'],
+        // Big and rarely needed: fetched on first use, then kept by the 'assets' cache below.
+        globIgnores: ['**/admin-*.js', '**/ReaderPdfViewer-*.js'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api/],
         runtimeCaching: [
+          {
+            // Hashed file names never change their content.
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'assets',
+              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 60 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
           {
             // Catalog covers proxied by our API: immutable enough to serve from cache.
             urlPattern: ({ url }) => url.pathname === '/api/catalog/image',

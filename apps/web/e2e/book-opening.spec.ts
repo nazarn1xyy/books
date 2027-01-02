@@ -97,3 +97,27 @@ test('the top result is downloaded while the reader looks at it', async ({ page 
   await page.getByRole('searchbox').or(page.getByRole('textbox')).first().fill('mock');
   await fetched;
 });
+
+test('switching tabs and opening a ready book show no loading state', async ({ page }) => {
+  await mockCatalog(page);
+  await register(page, uniqueNickname());
+  await page.goto('/search?q=mock');
+  const card = page.getByRole('link', { name: /Mocked Catalog Book/ }).first();
+  await expect(card).toBeVisible();
+  await page.waitForResponse((r) => r.url().includes('/api/catalog/book/777/fb2'));
+  await page.waitForTimeout(1500); // the book is parsed, the other pages' code has arrived
+  await page.evaluate(() => {
+    const w = window as unknown as { loadingSeen: string[] };
+    w.loadingSeen = [];
+    new MutationObserver(() => {
+      if (document.querySelector('.animate-spin')) w.loadingSeen.push('spinner');
+      if (document.querySelector('[role="status"][aria-live]')?.textContent?.includes('Opening')) w.loadingSeen.push('opening');
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await page.getByRole('link', { name: 'My Books', exact: true }).locator('visible=true').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'My Books' })).toBeVisible();
+  await page.getByRole('link', { name: 'Search', exact: true }).locator('visible=true').click();
+  await card.click();
+  await expect(page.getByText('First paragraph of the sample book.')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { loadingSeen: string[] }).loadingSeen)).toEqual([]);
+});

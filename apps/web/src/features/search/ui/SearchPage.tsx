@@ -85,7 +85,7 @@ export function SearchPage() {
                 resetKey={debouncedQuery}
             >
                 {loading ? (
-                    <div className="flex flex-col items-center justify-center py-16">
+                    <div className="appear-late flex flex-col items-center justify-center py-16">
                         <Loader2 className="animate-spin text-muted mb-4" size={32} />
                         <p className="text-muted">{t('search.searching')}</p>
                     </div>

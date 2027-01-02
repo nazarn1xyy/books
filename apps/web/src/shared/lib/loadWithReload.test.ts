@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { loadWithReload } from './lazyWithReload';
+import { loadWithReload } from './loadWithReload';
 
 const storage = () => {
   const m = new Map<string, string>();

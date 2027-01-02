@@ -2,7 +2,7 @@ import { mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pino } from 'pino';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BookDownloader } from '../src/modules/catalog/book-downloader';
 import { FileCache } from '../src/core/file-cache';
 import { CatalogClient } from '../src/modules/catalog/catalog.client';
@@ -91,6 +91,29 @@ describe('BookDownloader', () => {
     const file = path.join(dir, 'not-a-dir');
     await writeFile(file, '');
     expect(await text(downloader(() => zip('MAIN'), () => zip(), path.join(file, 'x')))).toBe('MAIN');
+  });
+});
+
+describe('BookDownloader.prepare', () => {
+  it('fetches books ahead one at a time, skips stored ones and survives failures', async () => {
+    let running = 0;
+    let most = 0;
+    let n = 0;
+    const main: Site = async () => {
+      most = Math.max(most, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      running -= 1;
+      return ++n === 1 ? page() : zip();
+    };
+    const books = downloader(main, page);
+    books.prepare(['1', '2', '3']);
+    books.prepare(['3', '4']);
+    await vi.waitFor(async () => expect((await readdir(dir)).sort()).toEqual(['2.fb2', '3.fb2', '4.fb2']));
+    expect(most).toBe(1);
+    calls.length = 0;
+    books.prepare(['2', '4']);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(calls).toEqual([]);
   });
 });
 

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
-import { catalogBookParamsSchema, catalogImageQuerySchema, catalogSearchQuerySchema, type CatalogBooksResponse } from '@libify/shared';
-import { parseWith, type AppEnv, type Controller } from '../../core/http';
+import { catalogBookParamsSchema, catalogImageQuerySchema, catalogPrepareSchema, catalogSearchQuerySchema, type CatalogBooksResponse } from '@libify/shared';
+import { parseWith, readJson, type AppEnv, type Controller } from '../../core/http';
 import type { CatalogService } from './catalog.service';
 
 /** Upstream files are untrusted: browsers must neither sniff nor execute them. */
@@ -44,6 +44,11 @@ export class CatalogController implements Controller {
         if (gzipped) headers.set('Content-Encoding', 'gzip');
         if (size !== null) headers.set('Content-Length', String(size));
         return new Response(body, { status: 200, headers });
+      })
+      .post('/prepare', async (c) => {
+        const { ids } = await readJson(c, catalogPrepareSchema);
+        this.catalog.prepareBooks(ids);
+        return c.body(null, 204);
       })
       .get('/image', async (c) => {
         const { src } = parseWith(catalogImageQuerySchema, c.req.query());

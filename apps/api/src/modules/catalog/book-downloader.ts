@@ -14,6 +14,7 @@ const BODY_TIMEOUT_MS = 90_000;
 const BODY_ATTEMPTS = 2;
 /** Originals above this are kept as they are: unpacking them would not fit the API's memory. */
 const MAX_SLIM_SOURCE_BYTES = 12 * 1024 * 1024;
+const MAX_UPCOMING = 24;
 const SLIM_SUFFIX = '.slim';
 
 export interface BookDownload {
@@ -39,6 +40,9 @@ export class BookDownloader {
   private readonly pending = new Map<string, Promise<void>>();
   /** One book at a time is unpacked in memory. */
   private readonly slimming = new Semaphore(1);
+  /** Books to fetch ahead, one at a time: readers waiting for a book must not compete with them. */
+  private upcoming: string[] = [];
+  private preparing = false;
   private readonly hedgeAfterMs: number;
 
   constructor(
@@ -70,6 +74,23 @@ export class BookDownloader {
     const document = gunzipSync(await this.cache.read(key + SLIM_SUFFIX));
     const slim = await this.slimming.run(() => slimFb2(document));
     if (slim?.cover) await this.options.onCover?.(bookId, slim.cover);
+  }
+
+  /** Fetches fb2 books ahead in the background. The latest request goes first; old ones fall off. */
+  prepare(bookIds: readonly string[]): void {
+    this.upcoming = [...new Set([...bookIds, ...this.upcoming])].slice(0, MAX_UPCOMING);
+    if (this.preparing) return;
+    this.preparing = true;
+    void this.prepareNext().finally(() => (this.preparing = false));
+  }
+
+  private async prepareNext(): Promise<void> {
+    for (let id = this.upcoming.shift(); id !== undefined; id = this.upcoming.shift()) {
+      const key = `${id}.fb2`;
+      const stored = (await this.cache.has(key + SLIM_SUFFIX)) || (await this.cache.has(key));
+      // A failure here is not the reader's problem: opening the book will try again and report it.
+      if (!stored) await this.store(key, id, 'fb2').catch(() => {});
+    }
   }
 
   private async openStored(key: string): Promise<BookDownload | null> {

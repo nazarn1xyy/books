@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
+import { registerPageScroller, type PageLocationState } from '@/shared/lib/pageScroll';
 import { ScrollMemory } from '@/shared/lib/ScrollMemory';
 
 /** Content may still be loading after "back": keep trying to reach the old place this long. */
@@ -16,19 +17,20 @@ interface PageScrollerProps {
 
 /**
  * The one scrolling area of a page. The app shell around it never moves, so the header and the tab
- * bar stay put while a finger drags the content. "Back" and reload return to the same place.
+ * bar stay put while a finger drags the content. "Back", reload and the tab
+ * buttons return to the same place.
  */
 export function PageScroller({ children, className = '', style, resetKey }: PageScrollerProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation() as { pathname: string; state: PageLocationState | null };
   const navigationType = useNavigationType();
   /** Only how the page was opened matters, not later URL updates of the same page. */
-  const openedBy = useRef(navigationType);
+  const returns = useRef(navigationType === 'POP' || state?.restoreScroll === true);
 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const target = openedBy.current === 'POP' ? ScrollMemory.read(pathname) : 0;
+    const target = returns.current ? ScrollMemory.read(pathname) : 0;
     const save = () => ScrollMemory.write(pathname, el.scrollTop);
     el.addEventListener('scroll', save, { passive: true });
     if (target === 0) return () => el.removeEventListener('scroll', save);
@@ -60,6 +62,8 @@ export function PageScroller({ children, className = '', style, resetKey }: Page
     shownKey.current = resetKey;
     ref.current?.scrollTo(0, 0);
   }, [resetKey]);
+
+  useEffect(() => registerPageScroller(ref.current), []);
 
   // Space, arrows and Page Down scroll the page without a click into it first.
   useEffect(() => {

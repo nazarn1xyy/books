@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { holdUpdates } from '@/shared/lib/updateGuard';
 import { exportAllBooks } from '@/shared/lib/export';
 
 export interface ExportProgressState {
@@ -16,11 +17,13 @@ export function useLibraryExport(onError: (message: string) => void) {
 
   const exportBooks = async (bookIds: string[], fallbackError: string) => {
     setIsExporting(true);
+    const release = holdUpdates();
     try {
       await exportAllBooks(bookIds, setProgress);
     } catch (error) {
       onError(error instanceof Error ? error.message : fallbackError);
     } finally {
+      release();
       setIsExporting(false);
       setProgress(IDLE);
     }

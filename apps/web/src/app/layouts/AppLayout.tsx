@@ -4,17 +4,17 @@ import { BottomNav } from './BottomNav';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
 import { Sidebar } from './Sidebar';
 import { PageFallback } from './PageFallback';
-import { usePreloadOnHover } from './usePreloadOnHover';
+import { usePreloadOnIntent } from './usePreloadOnIntent';
 import { usePreloadRecentBooks } from './usePreloadRecentBooks';
 
 /** Signed-in shell: page content plus Sidebar (lg) / BottomNav (mobile). */
 export function AppLayout() {
   const { pathname } = useLocation();
   usePreloadRecentBooks();
-  usePreloadOnHover();
+  usePreloadOnIntent();
   return (
     <>
-      <div className="flex h-full flex-col bg-app animate-page-in lg:ml-[var(--sidebar-width)]" key={pathname}>
+      <div className="flex h-full flex-col bg-app lg:ml-[var(--sidebar-width)]" key={pathname}>
         <RouteErrorBoundary>
           <Suspense fallback={<PageFallback />}>
             <Outlet />
@@ -31,7 +31,7 @@ export function AppLayout() {
 export function BareLayout() {
   const { pathname } = useLocation();
   return (
-    <div className="flex h-full flex-col bg-app animate-page-in" key={pathname}>
+    <div className="flex h-full flex-col bg-app" key={pathname}>
       <RouteErrorBoundary>
         <Suspense fallback={<PageFallback />}>
           <Outlet />

@@ -3,6 +3,7 @@ import { BookOpen, Home, Search } from 'lucide-react';
 import { useKeyboardHeight } from '@/shared/lib/hooks/useKeyboardHeight';
 import { useLanguage } from '@/shared/i18n/LanguageContext';
 import { usePresence } from '@/shared/ui/usePresence';
+import { useTabLink } from './useTabLink';
 
 const ITEMS = [
   { to: '/', icon: Home, labelKey: 'nav.home' },
@@ -26,6 +27,7 @@ export function BottomNav() {
   const { pathname } = useLocation();
   const { mounted, visible } = usePresence(!isKeyboardOpen);
   const index = activeIndex(pathname);
+  const tabLink = useTabLink();
 
   if (!mounted) return null;
 
@@ -47,7 +49,7 @@ export function BottomNav() {
         {ITEMS.map(({ to, icon: Icon, labelKey }, i) => (
           <NavLink
             key={to}
-            to={to}
+            {...tabLink(to)}
             end={to === '/'}
             className={`relative z-10 flex h-[54px] w-[88px] flex-col items-center justify-center gap-0.5 rounded-full transition-colors duration-200 active:scale-[0.96] ${
               i === index ? 'text-fg' : 'text-fg/60'

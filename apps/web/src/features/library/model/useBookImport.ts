@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import type { Book } from '@/entities/book/model/types';
 import { cacheBook } from '@/shared/catalog/bookCache';
 import { parseBookData } from '@/shared/catalog/flibustaApi';
+import { holdUpdates } from '@/shared/lib/updateGuard';
 import { addToMyBooks } from '@/shared/storage/storage';
 
 const UNTITLED = ['Без назви', 'Без названия'];
@@ -48,10 +49,24 @@ async function importBookFile(file: File): Promise<void> {
 export function useBookImport(onError: (message: string) => void, errorMessage: string) {
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  /** From opening the picker to the end of the import, the app must not reload for an update. */
+  const release = useRef<(() => void) | null>(null);
+  const finish = () => {
+    release.current?.();
+    release.current = null;
+  };
+
+  const openPicker = () => {
+    const input = fileInputRef.current;
+    if (!input) return;
+    release.current ??= holdUpdates();
+    input.addEventListener('cancel', finish, { once: true });
+    input.click();
+  };
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file) return;
+    if (!file) return finish();
     setIsUploading(true);
     try {
       await importBookFile(file);
@@ -59,9 +74,10 @@ export function useBookImport(onError: (message: string) => void, errorMessage: 
       onError(errorMessage);
     } finally {
       setIsUploading(false);
+      finish();
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
-  return { isUploading, fileInputRef, handleFileChange, openPicker: () => fileInputRef.current?.click() };
+  return { isUploading, fileInputRef, handleFileChange, openPicker };
 }

@@ -45,6 +45,11 @@ export class CatalogService {
     return this.books.open(bookId, format);
   }
 
+  /** Gets books ready before anyone opens them. Returns at once. */
+  prepareBooks(bookIds: readonly string[]): void {
+    this.books.prepare(bookIds);
+  }
+
   image(src: string): Promise<CoverImage> {
     return this.covers.get(src);
   }

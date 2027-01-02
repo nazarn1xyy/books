@@ -368,10 +368,13 @@ input[type="range"]::-webkit-slider-thumb {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-/* `backwards`, not `both`: a finished animation must not keep a stacking context on the page
-   wrapper, or fixed overlays inside pages end up under the bottom nav. */
 @utility animate-page-in {
   animation: page-in 150ms ease-out backwards;
+}
+/* Loading states show only when there is really something to wait for: a flash of a spinner makes a
+   fast screen feel slow. */
+@utility appear-late {
+  animation: page-in 150ms ease-out 250ms backwards;
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

@@ -39,6 +39,11 @@ export class CatalogApi {
     });
   }
 
+  /** Asks the server to fetch these books ahead; nothing is downloaded to this device. */
+  prepareBooks(ids: readonly string[]): Promise<void> {
+    return this.client.post('/catalog/prepare', { ids });
+  }
+
   downloadBook(bookId: string, format: BookFormat = 'fb2'): Promise<ArrayBuffer> {
     return this.client.getArrayBuffer(`/catalog/book/${encodeURIComponent(bookId)}/${format}`, {
       timeoutMs: BOOK_DOWNLOAD_TIMEOUT_MS,

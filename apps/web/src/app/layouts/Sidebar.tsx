@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom';
 import { BookOpen, Home, LogOut, Search } from 'lucide-react';
 import { useAuth } from '@/features/auth';
 import { useLanguage } from '@/shared/i18n/LanguageContext';
+import { useTabLink } from './useTabLink';
 import { SyncStatusBadge } from '@/shared/ui/SyncStatusBadge';
 
 /**
@@ -11,6 +12,8 @@ import { SyncStatusBadge } from '@/shared/ui/SyncStatusBadge';
 export function Sidebar() {
   const { user, signOut } = useAuth();
   const { t } = useLanguage();
+
+  const tabLink = useTabLink();
 
   const navItems = [
     { to: '/', icon: Home, label: t('nav.home') },
@@ -38,7 +41,7 @@ export function Sidebar() {
         {navItems.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
-            to={to}
+            {...tabLink(to)}
             end={to === '/'}
             className={({ isActive }) =>
               `group flex h-9 items-center gap-3 rounded-lg px-2.5 text-[15px] transition-colors duration-150 ${

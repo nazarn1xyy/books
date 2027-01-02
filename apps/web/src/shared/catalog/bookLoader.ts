@@ -1,16 +1,47 @@
 import { getCachedBookIds } from './bookCache';
 import { fetchBookContent } from './flibustaApi';
 
-const inflight = new Map<string, ReturnType<typeof fetchBookContent>>();
+export type LoadedBook = Awaited<ReturnType<typeof fetchBookContent>>;
+
+/** Books kept in memory: reopening one, or opening a warmed one, needs no loading state at all. */
+const MAX_IN_MEMORY = 3;
+const inMemory = new Map<string, LoadedBook>();
+const inflight = new Map<string, Promise<LoadedBook>>();
+
+function keep(id: string, book: LoadedBook): LoadedBook {
+  inMemory.delete(id);
+  // A PDF can be hundreds of megabytes, and pdf.js takes its buffer away.
+  if (!book.pdfData) inMemory.set(id, book);
+  for (const oldest of inMemory.keys()) {
+    if (inMemory.size <= MAX_IN_MEMORY) break;
+    inMemory.delete(oldest);
+  }
+  return book;
+}
+
+/** The book, if it can be shown without waiting. */
+export function loadedBook(id: string | undefined): LoadedBook | undefined {
+  return id === undefined ? undefined : inMemory.get(id);
+}
 
 /** One load per book at a time: remounts, quick re-opens and the background preload share it. */
-export function loadBook(id: string): ReturnType<typeof fetchBookContent> {
+export function loadBook(id: string): Promise<LoadedBook> {
+  const ready = inMemory.get(id);
+  if (ready) return Promise.resolve(keep(id, ready));
   let pending = inflight.get(id);
   if (!pending) {
-    pending = fetchBookContent(id).finally(() => inflight.delete(id));
+    pending = fetchBookContent(id)
+      .then((book) => keep(id, book))
+      .finally(() => inflight.delete(id));
     inflight.set(id, pending);
   }
   return pending;
+}
+
+/** Reads a book stored on this device into memory. Never touches the network. */
+export async function warmBook(id: string, load: (id: string) => Promise<unknown> = loadBook): Promise<void> {
+  if (inMemory.has(id) || !(await getCachedBookIds()).has(id)) return;
+  await load(id).catch(() => {});
 }
 
 const isCatalogBook = (id: string) => /^\d+$/.test(id);

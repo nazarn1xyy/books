@@ -1,7 +1,7 @@
 import { BrowserRouter } from 'react-router-dom';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { AppProviders } from './providers';
-import { UpdatePrompt } from './pwa/UpdatePrompt';
+import { SilentUpdate } from './pwa/SilentUpdate';
 import { AppRoutes } from './router';
 
 function App() {
@@ -11,7 +11,7 @@ function App() {
       <AppProviders>
         <BrowserRouter>
           <AppRoutes />
-          <UpdatePrompt />
+          <SilentUpdate />
         </BrowserRouter>
       </AppProviders>
     </ErrorBoundary>

@@ -33,6 +33,7 @@ export async function mockCatalog(page: Page): Promise<void> {
   await page.route('**/api/catalog/books?**', (route) =>
     route.fulfill({ json: { books: [{ id: '777', title: 'Mocked Catalog Book', author: 'Mock Author' }] } }),
   );
+  await page.route('**/api/catalog/prepare', (route) => route.fulfill({ status: 204 }));
   await page.route('**/api/catalog/image?**', (route) => route.fulfill({ status: 404 }));
   await page.route('**/api/catalog/search**', (route) =>
     route.fulfill({ status: 200, contentType: 'application/atom+xml', body: opds }),
