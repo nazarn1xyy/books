@@ -56,9 +56,6 @@ export const BookCoverFallback = memo(function BookCoverFallback({
             className={`w-full h-full bg-gradient-to-br ${gradient} ${sizeStyles.padding} flex flex-col justify-between select-none relative overflow-hidden text-white ${className}`}
             style={{ aspectRatio: '2/3' }}
         >
-            {/* Book spine shadow (left edge depth) */}
-            <div className="absolute left-0 top-0 bottom-0 w-3.5 bg-gradient-to-r from-black/40 via-white/5 to-transparent pointer-events-none" />
-
             {/* Subtle top sheen */}
             <div className="absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-white/10 to-transparent pointer-events-none" />
 

@@ -30,7 +30,7 @@ export function FavoritesTab({ favorites, loading, onRemove }: { favorites: Favo
               book={{ id: fav.book_id, title: fav.book_title ?? '', author: fav.book_author ?? '', cover: fav.book_cover ?? '' }}
               size="sm"
               lift={false}
-              className="w-12 flex-shrink-0"
+              className="cover-thumb w-12 flex-shrink-0"
             />
             <div className="min-w-0">
               <h2 className="text-fg font-semibold text-sm truncate">{fav.book_title}</h2>

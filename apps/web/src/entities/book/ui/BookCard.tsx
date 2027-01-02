@@ -64,9 +64,9 @@ export const BookCard = memo(function BookCard({
                 message={cardToast}
                 className="absolute top-2 left-1/2 -translate-x-1/2 z-50 bg-app/80 text-fg text-xs font-medium px-3 py-1.5 rounded-full whitespace-nowrap pointer-events-none shadow-lg"
             />
-            <BookCover book={{ ...book, cover: coverSrc }} size={coverSize} priority={priority} progress={showProgress ? percentage : 0}>
+            <BookCover book={{ ...book, cover: coverSrc }} size={coverSize} priority={priority} progress={showProgress ? percentage : 0} className={size === 'small' ? '' : 'cover-medium'}>
                 {isOffline && (
-                    <span className="absolute bottom-2 left-2 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-white z-10" title={t('aria.offlineReady')}>
+                    <span className={`absolute left-3 ${showProgress && percentage > 0 ? 'bottom-5' : 'bottom-3'} grid h-5 w-5 place-items-center rounded-full bg-black/60 text-white z-10`} title={t('aria.offlineReady')}>
                         <Check size={12} aria-hidden="true" />
                     </span>
                 )}
@@ -83,7 +83,7 @@ export const BookCard = memo(function BookCard({
                     onClick={() => setMenuOpen(true)}
                     aria-label={t('myBooks.bookActions', { title })}
                     aria-haspopup="dialog"
-                    className="absolute top-1.5 right-1.5 z-10 grid h-9 w-9 place-items-center rounded-full bg-black/55 text-white backdrop-blur-md transition-opacity hover:bg-black/75 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
+                    className="absolute top-2 right-2 z-10 grid h-9 w-9 place-items-center rounded-full bg-black/55 text-white backdrop-blur-md transition-opacity hover:bg-black/75 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
                 >
                     <MoreHorizontal size={18} aria-hidden="true" />
                 </button>

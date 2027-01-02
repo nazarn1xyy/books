@@ -16,7 +16,7 @@ export function BookActionsSheet({ book, onClose, onRemove }: { book: Book | nul
       {book && (
         <>
           <div className="mb-5 flex items-center gap-4">
-            <BookCover book={book} size="sm" lift={false} className="w-14 flex-shrink-0" />
+            <BookCover book={book} size="sm" lift={false} className="cover-thumb w-14 flex-shrink-0" />
             <div className="min-w-0">
               <p className="font-semibold text-fg line-clamp-2">{title}</p>
               <p className="text-sm text-subtle line-clamp-1">{book.author}</p>

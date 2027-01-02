@@ -45,7 +45,7 @@ export function ReaderStatus({ book, onBack, error, onRetry }: ReaderStatusProps
       <div className="flex-1 flex flex-col items-center justify-center gap-6 px-8 pb-[15vh] text-center">
         {book && (
           <div className={`w-32 ${error ? '' : 'animate-pulse'}`}>
-            <BookCover book={book} size="md" priority />
+            <BookCover book={book} size="md" priority className="cover-medium" />
           </div>
         )}
         <div className="max-w-xs space-y-1.5" role="status" aria-live="polite">

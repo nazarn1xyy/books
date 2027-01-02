@@ -380,9 +380,11 @@ input[type="range"]::-webkit-slider-thumb {
   }
 }
 
-/* Book covers (Plan 6): physical-object feel — tight spine radius, soft drop shadow, desktop hover lift. */
+/* Book covers: the same soft corners as the cards around them, in proportion to the cover's width,
+   a soft drop shadow and a desktop hover lift. */
 .book-cover {
-  border-radius: 3px 7px 7px 3px;
+  --cover-radius: 20px; /* grids: covers of about 165px */
+  border-radius: var(--cover-radius);
   box-shadow: var(--cover-shadow);
   transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 220ms ease;
 }
@@ -393,6 +395,14 @@ input[type="range"]::-webkit-slider-thumb {
     transform: translateY(-4px);
     box-shadow: var(--cover-shadow-lift);
   }
+}
+
+/* Covers of about 130px (rows, the opening screen) and list thumbnails of 50-65px. */
+.book-cover.cover-medium {
+  --cover-radius: 16px;
+}
+.book-cover.cover-thumb {
+  --cover-radius: 9px;
 }
 
 /* Home hero (Plan 6): the cover's own colour glows around the card. */
@@ -407,9 +417,15 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 .continue-hero-cover.book-cover {
+  --cover-radius: 12px; /* concentric with the 28px card around its 16px padding */
   box-shadow:
     0 18px 40px -12px rgb(0 0 0 / 0.55),
     0 0 60px -10px var(--cover-accent);
+}
+@media (min-width: 640px) {
+  .continue-hero-cover.book-cover {
+    --cover-radius: 20px;
+  }
 }
 
 /* Large title (iOS style) and section titles, shared by all top-level pages. */

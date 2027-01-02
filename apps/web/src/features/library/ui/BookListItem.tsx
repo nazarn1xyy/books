@@ -43,7 +43,7 @@ export function BookListItem({ book, progress, onRemove }: { book: Book; progres
         className={`relative bg-surface rounded-2xl z-10 touch-pan-y select-none cursor-pointer w-full ${swipe.dragging ? 'cursor-grabbing' : 'transition-transform duration-200 ease-out'}`}
       >
         <div className="flex gap-4 p-4 pointer-events-none select-none">
-          <BookCover book={{ ...book, cover: coverSrc }} size="sm" lift={false} className="w-16 flex-shrink-0" />
+          <BookCover book={{ ...book, cover: coverSrc }} size="sm" lift={false} className="cover-thumb w-16 flex-shrink-0" />
           <div className="flex-1 flex flex-col justify-between text-left py-1">
             <div>
               <h2 className="font-semibold text-fg line-clamp-2">{displayTitle(book.title || 'Без назви')}</h2>

@@ -85,7 +85,7 @@ export function ContinueHero({ book, progress }: { book: Book; progress: Reading
       <Link
         to={`/reader/${book.id}`}
         aria-label={`${t('home.continue')}: ${title}`}
-        className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[15px] font-semibold text-on-accent transition-transform active:scale-[0.98] sm:hidden"
+        className="relative z-10 mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[15px] font-semibold text-on-accent transition-transform active:scale-[0.98] sm:hidden"
       >
         <Play size={15} fill="currentColor" aria-hidden="true" />
         {t('home.continue')}

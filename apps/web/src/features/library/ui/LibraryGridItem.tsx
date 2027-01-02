@@ -44,7 +44,7 @@ export function LibraryGridItem({ book, progress, priority, onOpenActions }: Lib
         type="button"
         onClick={() => onOpenActions(book)}
         aria-label={t('myBooks.bookActions', { title })}
-        className="absolute top-1.5 right-1.5 z-10 grid h-8 w-8 place-items-center rounded-full bg-black/55 text-white backdrop-blur-md transition-opacity hover:bg-black/75 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
+        className="absolute top-2 right-2 z-10 grid h-8 w-8 place-items-center rounded-full bg-black/55 text-white backdrop-blur-md transition-opacity hover:bg-black/75 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
       >
         <MoreHorizontal size={18} aria-hidden="true" />
       </button>
